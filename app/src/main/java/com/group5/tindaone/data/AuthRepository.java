@@ -1,4 +1,4 @@
-package com.group5.tindaone;
+package com.group5.tindaone.data;
 
 import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.FirebaseTooManyRequestsException;
@@ -8,6 +8,7 @@ import com.google.firebase.auth.FirebaseAuthInvalidUserException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
+import com.group5.tindaone.model.AppUser;
 
 /** Sign in, sign out, and loading the signed-in user's profile (name and role). */
 public class AuthRepository {

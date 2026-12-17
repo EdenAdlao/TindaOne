@@ -1,6 +1,7 @@
-package com.group5.tindaone;
+package com.group5.tindaone.ui.scanner;
 
 import android.Manifest;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.view.HapticFeedbackConstants;
@@ -20,6 +21,9 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.group5.tindaone.databinding.ActivityScannerBinding;
 import com.google.common.util.concurrent.ListenableFuture;
+import com.group5.tindaone.model.AppUser;
+import com.group5.tindaone.model.Product;
+import com.group5.tindaone.ui.products.AddProductActivity;
 
 import java.util.Locale;
 import java.util.concurrent.ExecutionException;
@@ -45,6 +49,20 @@ public class ScannerActivity extends AppCompatActivity {
                 cameraPermissionGranted = granted;
                 if (granted) startCamera();
                 render(viewModel.getState().getValue());
+            });
+
+    // Opens the Add Product / Request Product form. After saving, look the product up again.
+    private final ActivityResultLauncher<Intent> addProductLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK) {
+                    viewModel.scanAgain();
+                    Intent data = result.getData();
+                    String barcode = data == null ? null
+                            : data.getStringExtra(AddProductActivity.EXTRA_BARCODE);
+                    if (barcode != null && !barcode.isEmpty()) {
+                        viewModel.onBarcodeDetected(barcode);
+                    }
+                }
             });
 
     @Override
@@ -194,15 +212,14 @@ public class ScannerActivity extends AppCompatActivity {
     // ------------------------------------------------- hooks to your own screens
 
     private void openAddProduct(String barcode) {
-        // TODO: startActivity(new Intent(this, AddProductActivity.class)
-        //         .putExtra("barcode", barcode));
-        Toast.makeText(this, "Open Add Product form for " + barcode, Toast.LENGTH_SHORT).show();
+        addProductLauncher.launch(new Intent(this, AddProductActivity.class)
+                .putExtra(AddProductActivity.EXTRA_BARCODE, barcode));
     }
 
     private void openProductRequest(String barcode) {
-        // TODO: startActivity(new Intent(this, ProductRequestActivity.class)
-        //         .putExtra("barcode", barcode));
-        Toast.makeText(this, "Open Product Request form for " + barcode, Toast.LENGTH_SHORT).show();
+        // Same form: for a Tindera it sends a request to the Admin instead of saving directly.
+        addProductLauncher.launch(new Intent(this, AddProductActivity.class)
+                .putExtra(AddProductActivity.EXTRA_BARCODE, barcode));
     }
 
     @Override

@@ -1,8 +1,11 @@
-package com.group5.tindaone;
+package com.group5.tindaone.ui.login;
 
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
+
+import com.group5.tindaone.data.AuthRepository;
+import com.group5.tindaone.model.AppUser;
 
 public class LoginViewModel extends ViewModel {
 

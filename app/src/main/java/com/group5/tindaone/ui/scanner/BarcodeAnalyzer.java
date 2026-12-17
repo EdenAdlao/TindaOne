@@ -1,4 +1,4 @@
-package com.group5.tindaone;
+package com.group5.tindaone.ui.scanner;
 
 import android.media.Image;
 

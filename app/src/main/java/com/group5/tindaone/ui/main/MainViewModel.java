@@ -1,8 +1,11 @@
-package com.group5.tindaone;
+package com.group5.tindaone.ui.main;
 
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
+
+import com.group5.tindaone.data.AuthRepository;
+import com.group5.tindaone.model.AppUser;
 
 /** Holds the signed-in user (name and role) so every screen can read it. */
 public class MainViewModel extends ViewModel {

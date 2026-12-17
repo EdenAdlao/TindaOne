@@ -1,4 +1,4 @@
-package com.group5.tindaone;
+package com.group5.tindaone.model;
 
 import com.google.firebase.firestore.DocumentId;
 import com.google.firebase.firestore.Exclude;

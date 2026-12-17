@@ -1,4 +1,6 @@
-package com.group5.tindaone;
+package com.group5.tindaone.ui.scanner;
+
+import com.group5.tindaone.model.Product;
 
 /** What the scanner screen should currently show. */
 public class ScanUiState {

@@ -1,10 +1,14 @@
-package com.group5.tindaone;
+package com.group5.tindaone.ui.scanner;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
+
+import com.group5.tindaone.data.ProductRepository;
+import com.group5.tindaone.model.AppUser;
+import com.group5.tindaone.model.Product;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 

@@ -1,4 +1,4 @@
-package com.group5.tindaone;
+package com.group5.tindaone.model;
 
 import com.google.firebase.firestore.PropertyName;
 import com.google.firebase.firestore.ServerTimestamp;
@@ -27,6 +27,7 @@ public class Product {
     private boolean isBarcodeGenerated;
     private Date updatedAt;
     private String updatedBy = "";
+    private String imageBase64 = "";   // small JPEG thumbnail, Base64 text
 
     public Product() { }
 
@@ -75,4 +76,7 @@ public class Product {
 
     public String getUpdatedBy() { return updatedBy; }
     public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
+
+    public String getImageBase64() { return imageBase64; }
+    public void setImageBase64(String imageBase64) { this.imageBase64 = imageBase64; }
 }

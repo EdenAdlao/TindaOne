@@ -1,4 +1,4 @@
-package com.group5.tindaone;
+package com.group5.tindaone.data;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -10,6 +10,8 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.SetOptions;
+import com.group5.tindaone.model.AppUser;
+import com.group5.tindaone.model.Product;
 
 import java.util.HashMap;
 import java.util.Map;

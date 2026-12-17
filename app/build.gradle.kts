@@ -5,6 +5,8 @@ plugins {
 
 android {
     namespace = "com.group5.tindaone"
+    buildFeatures { viewBinding = true }
+
     compileSdk {
         version = release(37)
     }

@@ -1,4 +1,4 @@
-package com.group5.tindaone;
+package com.group5.tindaone.ui.main;
 
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Query;
+import com.group5.tindaone.model.AppUser;
 
 import java.util.ArrayList;
 import java.util.List;

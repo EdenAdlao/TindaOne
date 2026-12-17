@@ -1,4 +1,4 @@
-package com.group5.tindaone;
+package com.group5.tindaone.ui.main;
 
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -11,6 +11,7 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.group5.tindaone.databinding.FragmentHomeBinding;
+import com.group5.tindaone.model.AppUser;
 
 /** Role-based dashboard: Admin sees oversight numbers, Tindera sees her own work. */
 public class HomeFragment extends Fragment {

@@ -1,4 +1,4 @@
-package com.group5.tindaone;
+package com.group5.tindaone.ui.login;
 
 import android.content.Context;
 import android.content.Intent;
@@ -10,6 +10,7 @@ import android.view.inputmethod.InputMethodManager;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.group5.tindaone.ui.main.MainActivity;
 import com.group5.tindaone.databinding.ActivityLoginBinding;
 
 public class LoginActivity extends AppCompatActivity {

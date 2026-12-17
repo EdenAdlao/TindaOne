@@ -34,6 +34,15 @@
         android:textSize="14sp" />
 
     <Button
+        android:id="@+id/btnManageUsers"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="24dp"
+        android:text="Manage Tinderas"
+        android:visibility="gone" />
+
+    <Button
         android:id="@+id/btnLogout"
         android:layout_width="match_parent"
         android:layout_height="56dp"

@@ -1,4 +1,4 @@
-package com.group5.tindaone;
+package com.group5.tindaone.ui.main;
 
 import android.os.Bundle;
 import android.view.Gravity;

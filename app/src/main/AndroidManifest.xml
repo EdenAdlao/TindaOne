@@ -19,7 +19,7 @@
 
         <!-- CHANGE 2: Login is now the first screen -->
         <activity
-            android:name=".LoginActivity"
+            android:name=".ui.login.LoginActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -30,15 +30,15 @@
 
         <!-- CHANGE 3: MainActivity is no longer the launcher, so no intent-filter -->
         <activity
-            android:name=".MainActivity"
+            android:name=".ui.main.MainActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
-        <activity android:name=".ScannerActivity" android:exported="false" />
+        <activity android:name=".ui.scanner.ScannerActivity" android:exported="false" />
 
-        <activity android:name=".AddProductActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".ManageUsersActivity" android:exported="false" />
-        <activity android:name=".AddTinderaActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.products.AddProductActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.users.ManageUsersActivity" android:exported="false" />
+        <activity android:name=".ui.users.AddTinderaActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     </application>
 
 </manifest>
