@@ -1,0 +1,144 @@
+package com.group5.tindaone.ui.products;
+
+import android.graphics.Bitmap;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.util.LruCache;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.group5.tindaone.R;
+import com.group5.tindaone.databinding.ItemProductBinding;
+import com.group5.tindaone.databinding.ItemProductGridBinding;
+import com.group5.tindaone.util.ImageUtils;
+import com.group5.tindaone.model.Product;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+public class ProductAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+
+    public interface Listener {
+        void onProductClick(Product product);
+    }
+
+    private static final int VIEW_TYPE_LIST = 0;
+    private static final int VIEW_TYPE_GRID = 1;
+
+    private static final LruCache<String, Bitmap> IMAGE_CACHE = new LruCache<>(60);
+    private final List<Product> items = new ArrayList<>();
+    private final Listener listener;
+    private boolean isGrid = false;
+
+    public ProductAdapter(Listener listener) {
+        this.listener = listener;
+    }
+
+    public void setGrid(boolean grid) {
+        if (this.isGrid != grid) {
+            this.isGrid = grid;
+            notifyDataSetChanged();
+        }
+    }
+
+    public void submit(List<Product> list) {
+        items.clear();
+        items.addAll(list);
+        notifyDataSetChanged();
+    }
+
+    @Override
+    public int getItemViewType(int position) {
+        return isGrid ? VIEW_TYPE_GRID : VIEW_TYPE_LIST;
+    }
+
+    @NonNull
+    @Override
+    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        LayoutInflater inflater = LayoutInflater.from(parent.getContext());
+        if (viewType == VIEW_TYPE_GRID) {
+            ItemProductGridBinding b = ItemProductGridBinding.inflate(inflater, parent, false);
+            return new GridVH(b);
+        } else {
+            ItemProductBinding b = ItemProductBinding.inflate(inflater, parent, false);
+            return new ListVH(b);
+        }
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+        Product p = items.get(position);
+        View itemView = holder.itemView;
+
+        TextView tvName = itemView.findViewById(R.id.tvName);
+        TextView tvDetails = itemView.findViewById(R.id.tvDetails);
+        TextView tvTag = itemView.findViewById(R.id.tvTag);
+        ImageView ivThumb = itemView.findViewById(R.id.ivThumb);
+        TextView tvInitials = itemView.findViewById(R.id.tvInitials);
+
+        tvName.setText(p.getName());
+        String amountStr = p.getAmount() > 0 ? (p.getAmount() == (int) p.getAmount() ? String.format(Locale.US, "%d", (int) p.getAmount()) : String.format(Locale.US, "%.1f", p.getAmount())) + " " + p.getUnit() : p.getUnit();
+        tvDetails.setText(String.format(Locale.US, "\u20B1%.2f \u00B7 %s \u00B7 %d stock",
+                p.getPrice(), amountStr, p.getStock()));
+
+        if (p.getIsLowStock()) {
+            tvTag.setText("Low stock");
+            tvTag.setTextColor(0xFFB3261E);
+            tvTag.setVisibility(View.VISIBLE);
+        } else if (p.getIsBarcodeGenerated()) {
+            tvTag.setText("In-store label");
+            tvTag.setTextColor(0xFF5F6B63);
+            tvTag.setVisibility(View.VISIBLE);
+        } else {
+            tvTag.setVisibility(View.GONE);
+        }
+
+        Bitmap photo = null;
+        String base64 = p.getImageBase64();
+        if (base64 != null && !base64.isEmpty()) {
+            String key = p.getBarcode() + base64.hashCode();
+            photo = IMAGE_CACHE.get(key);
+            if (photo == null) {
+                photo = ImageUtils.fromBase64(base64);
+                if (photo != null) IMAGE_CACHE.put(key, photo);
+            }
+        }
+        if (photo != null) {
+            ivThumb.setImageBitmap(photo);
+            ivThumb.setVisibility(View.VISIBLE);
+            tvInitials.setVisibility(View.GONE);
+        } else {
+            ivThumb.setVisibility(View.GONE);
+            tvInitials.setText(initials(p.getName()));
+            tvInitials.setVisibility(View.VISIBLE);
+        }
+
+        itemView.setOnClickListener(v -> {
+            if (listener != null) listener.onProductClick(p);
+        });
+    }
+
+    @Override
+    public int getItemCount() { return items.size(); }
+
+    private static String initials(String name) {
+        if (name == null || name.trim().isEmpty()) return "?";
+        String[] parts = name.trim().split("\\s+");
+        String first = parts[0].substring(0, 1).toUpperCase(Locale.US);
+        String second = parts.length > 1 ? parts[1].substring(0, 1).toUpperCase(Locale.US) : "";
+        return first + second;
+    }
+
+    static class ListVH extends RecyclerView.ViewHolder {
+        ListVH(ItemProductBinding b) { super(b.getRoot()); }
+    }
+
+    static class GridVH extends RecyclerView.ViewHolder {
+        GridVH(ItemProductGridBinding b) { super(b.getRoot()); }
+    }
+}

@@ -1,0 +1,80 @@
+package com.group5.tindaone.ui.main;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
+
+import com.group5.tindaone.R;
+import com.group5.tindaone.data.AuthRepository;
+import com.group5.tindaone.databinding.ActivityMainBinding;
+import com.group5.tindaone.ui.login.LoginActivity;
+import com.group5.tindaone.ui.products.ProductListFragment;
+import com.group5.tindaone.ui.scanner.ScannerActivity;
+
+/** Shell with the bottom bar. The center circular button opens the scanner. */
+public class MainActivity extends AppCompatActivity {
+
+    private ActivityMainBinding b;
+    private MainViewModel viewModel;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        if (!new AuthRepository().isSignedIn()) {
+            goToLogin();
+            return;
+        }
+
+        b = ActivityMainBinding.inflate(getLayoutInflater());
+        setContentView(b.getRoot());
+
+        viewModel = new ViewModelProvider(this).get(MainViewModel.class);
+        viewModel.getAuthError().observe(this, message -> {
+            if (message != null) {
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+                goToLogin();
+            }
+        });
+
+        b.fabScan.setOnClickListener(v ->
+                startActivity(new Intent(this, ScannerActivity.class)));
+
+        b.bottomNav.setOnItemSelectedListener(item -> {
+            showScreen(item.getItemId());
+            return true;
+        });
+
+        if (savedInstanceState == null) {
+            b.bottomNav.setSelectedItemId(R.id.nav_home);
+        }
+    }
+
+    private void showScreen(int id) {
+        Fragment fragment;
+        if (id == R.id.nav_home) {
+            fragment = new HomeFragment();
+        } else if (id == R.id.nav_products) {
+            fragment = new ProductListFragment();
+        } else if (id == R.id.nav_restock) {
+            fragment = PlaceholderFragment.newInstance("Restock list",
+                    "Coming later: low-stock items with a \"Bought\" button.");
+        } else {
+            fragment = new MoreFragment();
+        }
+        getSupportFragmentManager().beginTransaction()
+                .replace(R.id.container, fragment)
+                .commit();
+    }
+
+    private void goToLogin() {
+        Intent intent = new Intent(this, LoginActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
+    }
+}
