@@ -1,9 +1,15 @@
 package com.group5.tindaone.ui.scanner;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
@@ -48,6 +54,7 @@ public class ScannerActivity extends AppCompatActivity {
     private AppUser currentUser;
     private ScanUiState.Type lastType;
     private Runnable primaryAction;   // what the main panel button does in the current state
+    private ToneGenerator toneGenerator;
 
     private final ActivityResultLauncher<String> permissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
@@ -154,13 +161,43 @@ public class ScannerActivity extends AppCompatActivity {
     // ------------------------------------------------------------ UI state
 
     private void onStateChanged(ScanUiState s) {
-        // Vibrate once when a barcode result arrives (not again after stock updates)
-        boolean isResult = s.type == ScanUiState.Type.FOUND || s.type == ScanUiState.Type.NOT_FOUND;
-        if (isResult && s.type != lastType) {
+        if (s != null && s.type != lastType) {
+            if (s.type == ScanUiState.Type.FOUND) {
+                playBeepSound();
+                triggerVibration();
+            } else if (s.type == ScanUiState.Type.NOT_FOUND) {
+                triggerVibration();
+            }
+        }
+        lastType = s != null ? s.type : null;
+        render(s);
+    }
+
+    private void playBeepSound() {
+        try {
+            if (toneGenerator == null) {
+                toneGenerator = new ToneGenerator(AudioManager.STREAM_MUSIC, 100);
+            }
+            toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 150);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void triggerVibration() {
+        try {
+            Vibrator vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (vibrator != null && vibrator.hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vibrator.vibrate(VibrationEffect.createOneShot(150, VibrationEffect.DEFAULT_AMPLITUDE));
+                } else {
+                    vibrator.vibrate(150);
+                }
+            } else {
+                b.getRoot().performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            }
+        } catch (Exception ignored) {
             b.getRoot().performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         }
-        lastType = s.type;
-        render(s);
     }
 
     private void render(ScanUiState s) {
@@ -255,5 +292,9 @@ public class ScannerActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         analysisExecutor.shutdown();
+        if (toneGenerator != null) {
+            toneGenerator.release();
+            toneGenerator = null;
+        }
     }
 }

@@ -9,6 +9,7 @@ import android.widget.ArrayAdapter;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -68,12 +69,19 @@ public class MoreFragment extends Fragment {
             }
         });
 
-        b.btnLogout.setOnClickListener(v -> {
-            new AuthRepository().signOut();
-            Intent intent = new Intent(requireContext(), LoginActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            startActivity(intent);
-        });
+        b.btnLogout.setOnClickListener(v -> new AlertDialog.Builder(requireContext())
+                .setTitle("Log out?")
+                .setMessage("Are you sure you want to log out of TindaOne?")
+                .setPositiveButton("Log out", (dialog, which) -> performLogout())
+                .setNegativeButton("Cancel", null)
+                .show());
+    }
+
+    private void performLogout() {
+        new AuthRepository().signOut();
+        Intent intent = new Intent(requireContext(), LoginActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
     }
 
     @Override
