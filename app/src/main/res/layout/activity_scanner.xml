@@ -39,10 +39,10 @@
         <ImageButton
             android:id="@+id/btnBack"
             style="?attr/borderlessButtonStyle"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
             android:contentDescription="Go back"
-            android:src="@drawable/ic_back"
+            android:src="@drawable/ic_baseline_arrow_circle_left_24"
             app:tint="@android:color/white" />
 
         <Space

@@ -38,29 +38,20 @@
             android:layout_marginTop="4dp"
             android:textSize="14sp" />
 
-        <Button
-            android:id="@+id/btnManageUsers"
-            style="?attr/materialButtonOutlinedStyle"
+        <ListView
+            android:id="@+id/listViewActions"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="24dp"
-            android:text="Manage Tinderas"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/btnPendingRequests"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="16dp"
-            android:text="Review pending requests"
-            android:visibility="gone" />
+            android:layout_height="0dp"
+            android:layout_marginTop="20dp"
+            android:layout_weight="1"
+            android:divider="@null"
+            android:dividerHeight="0dp" />
 
         <Button
             android:id="@+id/btnLogout"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="16dp"
             android:text="Log out" />
     </LinearLayout>
 </FrameLayout>

@@ -5,17 +5,22 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.group5.tindaone.R;
 import com.group5.tindaone.data.AuthRepository;
 import com.group5.tindaone.databinding.FragmentMoreBinding;
 import com.group5.tindaone.ui.login.LoginActivity;
 import com.group5.tindaone.ui.products.PendingRequestsActivity;
 import com.group5.tindaone.ui.users.ManageUsersActivity;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Profile and log out. Admin-only items (activity log, manage users, pending requests) are here. */
 public class MoreFragment extends Fragment {
@@ -38,13 +43,29 @@ public class MoreFragment extends Fragment {
             b.tvName.setText(user.getName());
             b.tvEmail.setText(user.getEmail());
             b.tvRoleInfo.setText(user.isAdmin() ? "Role: Admin (store owner)" : "Role: Tindera (staff)");
-            b.btnManageUsers.setVisibility(user.isAdmin() ? View.VISIBLE : View.GONE);
-            b.btnManageUsers.setOnClickListener(v ->
-                    startActivity(new Intent(requireContext(), ManageUsersActivity.class)));
 
-            b.btnPendingRequests.setVisibility(user.isAdmin() ? View.VISIBLE : View.GONE);
-            b.btnPendingRequests.setOnClickListener(v ->
-                    startActivity(new Intent(requireContext(), PendingRequestsActivity.class)));
+            List<String> actions = new ArrayList<>();
+            if (user.isAdmin()) {
+                actions.add("Manage Tinderas");
+                actions.add("Review pending requests");
+            }
+
+            if (!actions.isEmpty()) {
+                ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
+                        R.layout.item_more_action, R.id.tvActionTitle, actions);
+                b.listViewActions.setAdapter(adapter);
+                b.listViewActions.setVisibility(View.VISIBLE);
+                b.listViewActions.setOnItemClickListener((parent, v, position, id) -> {
+                    String action = actions.get(position);
+                    if ("Manage Tinderas".equals(action)) {
+                        startActivity(new Intent(requireContext(), ManageUsersActivity.class));
+                    } else if ("Review pending requests".equals(action)) {
+                        startActivity(new Intent(requireContext(), PendingRequestsActivity.class));
+                    }
+                });
+            } else {
+                b.listViewActions.setVisibility(View.GONE);
+            }
         });
 
         b.btnLogout.setOnClickListener(v -> {
