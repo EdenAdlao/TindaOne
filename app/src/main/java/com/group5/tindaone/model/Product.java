@@ -18,6 +18,7 @@ public class Product {
     private List<String> altBarcodes = new ArrayList<>();
     private String name = "";
     private String category = "";
+    private double amount;
     private String unit = "pc";
     private double price;
     private int stock;
@@ -42,6 +43,9 @@ public class Product {
 
     public String getCategory() { return category; }
     public void setCategory(String category) { this.category = category; }
+
+    public double getAmount() { return amount; }
+    public void setAmount(double amount) { this.amount = amount; }
 
     public String getUnit() { return unit; }
     public void setUnit(String unit) { this.unit = unit; }

@@ -2,6 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
     android:orientation="vertical"
     android:padding="20dp">
 
@@ -40,6 +41,15 @@
         android:layout_height="56dp"
         android:layout_marginTop="24dp"
         android:text="Manage Tinderas"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/btnPendingRequests"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="16dp"
+        android:text="Review pending requests"
         android:visibility="gone" />
 
     <Button

@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -17,8 +18,12 @@ import androidx.camera.core.ImageAnalysis;
 import androidx.camera.core.Preview;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.group5.tindaone.R;
 import com.group5.tindaone.databinding.ActivityScannerBinding;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.group5.tindaone.model.AppUser;
@@ -71,6 +76,18 @@ public class ScannerActivity extends AppCompatActivity {
         b = ActivityScannerBinding.inflate(getLayoutInflater());
         setContentView(b.getRoot());
 
+        // Handle window insets so system bars do not cover UI elements
+        ViewCompat.setOnApplyWindowInsetsListener(b.getRoot(), (v, windowInsets) -> {
+            Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+            b.topBar.setPadding(insets.left + 16, insets.top + 16, insets.right + 16, 0);
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) b.panel.getLayoutParams();
+            params.bottomMargin = insets.bottom + 12;
+            params.leftMargin = insets.left + 12;
+            params.rightMargin = insets.right + 12;
+            b.panel.setLayoutParams(params);
+            return WindowInsetsCompat.CONSUMED;
+        });
+
         viewModel = new ViewModelProvider(this).get(ScannerViewModel.class);
 
         viewModel.getState().observe(this, this::onStateChanged);
@@ -79,6 +96,7 @@ public class ScannerActivity extends AppCompatActivity {
             render(viewModel.getState().getValue()); // button text depends on the role
         });
 
+        b.btnBack.setOnClickListener(v -> finish());
         b.btnTorch.setOnClickListener(v -> toggleTorch());
         b.btnMinus1.setOnClickListener(v -> viewModel.adjustStock(-1));
         b.btnPlus1.setOnClickListener(v -> viewModel.adjustStock(1));
@@ -124,10 +142,13 @@ public class ScannerActivity extends AppCompatActivity {
     }
 
     private void toggleTorch() {
-        if (camera == null || !camera.getCameraInfo().hasFlashUnit()) return;
+        if (camera == null || !camera.getCameraInfo().hasFlashUnit()) {
+            Toast.makeText(this, "Flashlight not available", Toast.LENGTH_SHORT).show();
+            return;
+        }
         torchOn = !torchOn;
         camera.getCameraControl().enableTorch(torchOn);
-        b.btnTorch.setText(torchOn ? "Torch: ON" : "Torch: OFF");
+        b.btnTorch.setText(torchOn ? "Torch ON" : "Torch");
     }
 
     // ------------------------------------------------------------ UI state
@@ -146,6 +167,7 @@ public class ScannerActivity extends AppCompatActivity {
         if (s == null) return;
 
         b.tvMessage.setVisibility(View.GONE);
+        b.tvSuccessBanner.setVisibility(View.GONE);
         b.progress.setVisibility(View.GONE);
         b.productGroup.setVisibility(View.GONE);
         b.btnPrimary.setVisibility(View.GONE);
@@ -153,6 +175,7 @@ public class ScannerActivity extends AppCompatActivity {
         primaryAction = null;
 
         if (!cameraPermissionGranted) {
+            b.viewfinder.setBackgroundResource(R.drawable.bg_viewfinder);
             showMessage("Camera permission is needed to scan barcodes.");
             showPrimary("Allow camera",
                     () -> permissionLauncher.launch(Manifest.permission.CAMERA));
@@ -161,15 +184,19 @@ public class ScannerActivity extends AppCompatActivity {
 
         switch (s.type) {
             case SCANNING:
+                b.viewfinder.setBackgroundResource(R.drawable.bg_viewfinder);
                 showMessage("Point the camera at a barcode");
                 break;
 
             case LOADING:
+                b.viewfinder.setBackgroundResource(R.drawable.bg_viewfinder);
                 b.progress.setVisibility(View.VISIBLE);
                 break;
 
             case FOUND:
                 Product p = s.product;
+                b.viewfinder.setBackgroundResource(R.drawable.bg_viewfinder_success);
+                b.tvSuccessBanner.setVisibility(View.VISIBLE);
                 b.productGroup.setVisibility(View.VISIBLE);
                 b.tvName.setText(p.getName());
                 b.tvPrice.setText(String.format(Locale.US, "\u20B1%.2f", p.getPrice()));
@@ -179,6 +206,7 @@ public class ScannerActivity extends AppCompatActivity {
                 break;
 
             case NOT_FOUND:
+                b.viewfinder.setBackgroundResource(R.drawable.bg_viewfinder);
                 showMessage("Product not found\nBarcode: " + s.barcode);
                 if (currentUser != null && currentUser.isAdmin()) {
                     showPrimary("Add as new product", () -> openAddProduct(s.barcode));
@@ -190,6 +218,7 @@ public class ScannerActivity extends AppCompatActivity {
                 break;
 
             case ERROR:
+                b.viewfinder.setBackgroundResource(R.drawable.bg_viewfinder);
                 showMessage(s.message);
                 b.btnScanAgain.setText("Try again");
                 b.btnScanAgain.setVisibility(View.VISIBLE);

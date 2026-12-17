@@ -14,9 +14,10 @@ import androidx.lifecycle.ViewModelProvider;
 import com.group5.tindaone.data.AuthRepository;
 import com.group5.tindaone.databinding.FragmentMoreBinding;
 import com.group5.tindaone.ui.login.LoginActivity;
+import com.group5.tindaone.ui.products.PendingRequestsActivity;
 import com.group5.tindaone.ui.users.ManageUsersActivity;
 
-/** Profile and log out. Admin-only items (activity log, manage users) are added later. */
+/** Profile and log out. Admin-only items (activity log, manage users, pending requests) are here. */
 public class MoreFragment extends Fragment {
 
     private FragmentMoreBinding b;
@@ -40,6 +41,10 @@ public class MoreFragment extends Fragment {
             b.btnManageUsers.setVisibility(user.isAdmin() ? View.VISIBLE : View.GONE);
             b.btnManageUsers.setOnClickListener(v ->
                     startActivity(new Intent(requireContext(), ManageUsersActivity.class)));
+
+            b.btnPendingRequests.setVisibility(user.isAdmin() ? View.VISIBLE : View.GONE);
+            b.btnPendingRequests.setOnClickListener(v ->
+                    startActivity(new Intent(requireContext(), PendingRequestsActivity.class)));
         });
 
         b.btnLogout.setOnClickListener(v -> {

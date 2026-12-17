@@ -1,9 +1,11 @@
 package com.group5.tindaone.ui.main;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -12,6 +14,7 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.group5.tindaone.databinding.FragmentHomeBinding;
 import com.group5.tindaone.model.AppUser;
+import com.group5.tindaone.ui.products.PendingRequestsActivity;
 
 /** Role-based dashboard: Admin sees oversight numbers, Tindera sees her own work. */
 public class HomeFragment extends Fragment {
@@ -32,11 +35,11 @@ public class HomeFragment extends Fragment {
         HomeViewModel home = new ViewModelProvider(requireActivity()).get(HomeViewModel.class);
 
         main.getUser().observe(getViewLifecycleOwner(), user -> {
-            if (user != null) bind(user, home);
+            if (user != null) bind(user, home, main);
         });
     }
 
-    private void bind(AppUser user, HomeViewModel home) {
+    private void bind(AppUser user, HomeViewModel home, MainViewModel main) {
         boolean admin = user.isAdmin();
         String name = user.getName() == null ? "" : user.getName().trim();
         String firstName = name.isEmpty() ? "there" : name.split(" ")[0];
@@ -45,6 +48,15 @@ public class HomeFragment extends Fragment {
         b.tvRole.setText(admin ? "Admin" : "Tindera");
         b.lblStatThird.setText(admin ? "Pending requests" : "My pending requests");
         b.cardStatFourth.setVisibility(admin ? View.VISIBLE : View.GONE);
+
+        b.cardStatThird.setOnClickListener(v -> {
+            AppUser currentUser = main.getUser().getValue();
+            if (currentUser != null && currentUser.isAdmin()) {
+                startActivity(new Intent(requireContext(), PendingRequestsActivity.class));
+            } else {
+                Toast.makeText(requireContext(), "Your requests are pending admin review.", Toast.LENGTH_SHORT).show();
+            }
+        });
 
         home.start(user);
         home.getProducts().observe(getViewLifecycleOwner(), n -> b.tvStatProducts.setText(format(n)));
