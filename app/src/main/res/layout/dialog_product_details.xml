@@ -4,7 +4,8 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="20dp">
+    android:padding="20dp"
+    android:background="@color/white">
 
     <!-- Product Image / Thumbnail Card -->
     <com.google.android.material.card.MaterialCardView
@@ -103,8 +104,8 @@
     <ImageButton
         android:id="@+id/btnDialogClose"
         style="?attr/materialButtonOutlinedStyle"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="16dp"
         android:contentDescription="Close details"
