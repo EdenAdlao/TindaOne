@@ -68,4 +68,9 @@ dependencies {
     // Lifecycle
     implementation("androidx.lifecycle:lifecycle-viewmodel:2.8.7")
     implementation("androidx.lifecycle:lifecycle-livedata:2.8.7")
+
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("com.google.zxing:core:3.5.3")                          // draws the barcode image
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0") // "Scan" button in the form
+    implementation("androidx.print:print:1.0.0")                           // Print / save PDF label
 }

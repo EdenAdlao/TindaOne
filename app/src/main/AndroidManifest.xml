@@ -35,6 +35,10 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity android:name=".ScannerActivity" android:exported="false" />
+
+        <activity android:name=".AddProductActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ManageUsersActivity" android:exported="false" />
+        <activity android:name=".AddTinderaActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     </application>
 
 </manifest>
