@@ -1,24 +1,76 @@
 package com.group5.tindaone;
 
+import android.content.Intent;
 import android.os.Bundle;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
+import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 
+import com.group5.tindaone.databinding.ActivityMainBinding;
+
+/** Shell with the bottom bar. The center circular button opens the scanner. */
 public class MainActivity extends AppCompatActivity {
+
+    private ActivityMainBinding b;
+    private MainViewModel viewModel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        WindowCompat.enableEdgeToEdge(getWindow());
-        setContentView(R.layout.activity_main);
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
-            return insets;
+
+        if (!new AuthRepository().isSignedIn()) {
+            goToLogin();
+            return;
+        }
+
+        b = ActivityMainBinding.inflate(getLayoutInflater());
+        setContentView(b.getRoot());
+
+        viewModel = new ViewModelProvider(this).get(MainViewModel.class);
+        viewModel.getAuthError().observe(this, message -> {
+            if (message != null) {
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+                goToLogin();
+            }
         });
+
+        b.fabScan.setOnClickListener(v ->
+                startActivity(new Intent(this, ScannerActivity.class)));
+
+        b.bottomNav.setOnItemSelectedListener(item -> {
+            showScreen(item.getItemId());
+            return true;
+        });
+
+        if (savedInstanceState == null) {
+            b.bottomNav.setSelectedItemId(R.id.nav_home);
+        }
+    }
+
+    private void showScreen(int id) {
+        Fragment fragment;
+        if (id == R.id.nav_home) {
+            fragment = new HomeFragment();
+        } else if (id == R.id.nav_products) {
+            fragment = PlaceholderFragment.newInstance("Products",
+                    "Next milestone: product list with search and filters.");
+        } else if (id == R.id.nav_restock) {
+            fragment = PlaceholderFragment.newInstance("Restock list",
+                    "Coming later: low-stock items with a \"Bought\" button.");
+        } else {
+            fragment = new MoreFragment();
+        }
+        getSupportFragmentManager().beginTransaction()
+                .replace(R.id.container, fragment)
+                .commit();
+    }
+
+    private void goToLogin() {
+        Intent intent = new Intent(this, LoginActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
     }
 }

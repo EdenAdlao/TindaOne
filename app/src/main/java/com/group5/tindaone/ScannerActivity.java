@@ -1,0 +1,213 @@
+package com.group5.tindaone;
+
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Bundle;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.camera.core.Camera;
+import androidx.camera.core.CameraSelector;
+import androidx.camera.core.ImageAnalysis;
+import androidx.camera.core.Preview;
+import androidx.camera.lifecycle.ProcessCameraProvider;
+import androidx.core.content.ContextCompat;
+import androidx.lifecycle.ViewModelProvider;
+
+import com.group5.tindaone.databinding.ActivityScannerBinding;
+import com.google.common.util.concurrent.ListenableFuture;
+
+import java.util.Locale;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class ScannerActivity extends AppCompatActivity {
+
+    private ActivityScannerBinding b;
+    private ScannerViewModel viewModel;
+
+    private final ExecutorService analysisExecutor = Executors.newSingleThreadExecutor();
+    private Camera camera;
+    private boolean torchOn = false;
+    private boolean cameraPermissionGranted = false;
+
+    private AppUser currentUser;
+    private ScanUiState.Type lastType;
+    private Runnable primaryAction;   // what the main panel button does in the current state
+
+    private final ActivityResultLauncher<String> permissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                cameraPermissionGranted = granted;
+                if (granted) startCamera();
+                render(viewModel.getState().getValue());
+            });
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        b = ActivityScannerBinding.inflate(getLayoutInflater());
+        setContentView(b.getRoot());
+
+        viewModel = new ViewModelProvider(this).get(ScannerViewModel.class);
+
+        viewModel.getState().observe(this, this::onStateChanged);
+        viewModel.getUser().observe(this, user -> {
+            currentUser = user;
+            render(viewModel.getState().getValue()); // button text depends on the role
+        });
+
+        b.btnTorch.setOnClickListener(v -> toggleTorch());
+        b.btnMinus1.setOnClickListener(v -> viewModel.adjustStock(-1));
+        b.btnPlus1.setOnClickListener(v -> viewModel.adjustStock(1));
+        b.btnPlus10.setOnClickListener(v -> viewModel.adjustStock(10));
+        b.btnScanAgain.setOnClickListener(v -> viewModel.scanAgain());
+        b.btnPrimary.setOnClickListener(v -> {
+            if (primaryAction != null) primaryAction.run();
+        });
+
+        cameraPermissionGranted = ContextCompat.checkSelfPermission(
+                this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+        if (cameraPermissionGranted) {
+            startCamera();
+        } else {
+            permissionLauncher.launch(Manifest.permission.CAMERA);
+        }
+    }
+
+    // ---------------------------------------------------------------- camera
+
+    private void startCamera() {
+        ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
+        future.addListener(() -> {
+            try {
+                ProcessCameraProvider provider = future.get();
+
+                Preview preview = new Preview.Builder().build();
+                preview.setSurfaceProvider(b.previewView.getSurfaceProvider());
+
+                ImageAnalysis analysis = new ImageAnalysis.Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build();
+                analysis.setAnalyzer(analysisExecutor,
+                        new BarcodeAnalyzer(viewModel::onBarcodeDetected));
+
+                provider.unbindAll();
+                camera = provider.bindToLifecycle(
+                        this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis);
+            } catch (ExecutionException | InterruptedException e) {
+                Toast.makeText(this, "Could not start the camera.", Toast.LENGTH_LONG).show();
+            }
+        }, ContextCompat.getMainExecutor(this));
+    }
+
+    private void toggleTorch() {
+        if (camera == null || !camera.getCameraInfo().hasFlashUnit()) return;
+        torchOn = !torchOn;
+        camera.getCameraControl().enableTorch(torchOn);
+        b.btnTorch.setText(torchOn ? "Torch: ON" : "Torch: OFF");
+    }
+
+    // ------------------------------------------------------------ UI state
+
+    private void onStateChanged(ScanUiState s) {
+        // Vibrate once when a barcode result arrives (not again after stock updates)
+        boolean isResult = s.type == ScanUiState.Type.FOUND || s.type == ScanUiState.Type.NOT_FOUND;
+        if (isResult && s.type != lastType) {
+            b.getRoot().performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        }
+        lastType = s.type;
+        render(s);
+    }
+
+    private void render(ScanUiState s) {
+        if (s == null) return;
+
+        b.tvMessage.setVisibility(View.GONE);
+        b.progress.setVisibility(View.GONE);
+        b.productGroup.setVisibility(View.GONE);
+        b.btnPrimary.setVisibility(View.GONE);
+        b.btnScanAgain.setVisibility(View.GONE);
+        primaryAction = null;
+
+        if (!cameraPermissionGranted) {
+            showMessage("Camera permission is needed to scan barcodes.");
+            showPrimary("Allow camera",
+                    () -> permissionLauncher.launch(Manifest.permission.CAMERA));
+            return;
+        }
+
+        switch (s.type) {
+            case SCANNING:
+                showMessage("Point the camera at a barcode");
+                break;
+
+            case LOADING:
+                b.progress.setVisibility(View.VISIBLE);
+                break;
+
+            case FOUND:
+                Product p = s.product;
+                b.productGroup.setVisibility(View.VISIBLE);
+                b.tvName.setText(p.getName());
+                b.tvPrice.setText(String.format(Locale.US, "\u20B1%.2f", p.getPrice()));
+                b.tvStock.setText("Stock: " + p.getStock() + " " + p.getUnit());
+                b.tvLowStock.setVisibility(p.getIsLowStock() ? View.VISIBLE : View.GONE);
+                b.btnScanAgain.setVisibility(View.VISIBLE);
+                break;
+
+            case NOT_FOUND:
+                showMessage("Product not found\nBarcode: " + s.barcode);
+                if (currentUser != null && currentUser.isAdmin()) {
+                    showPrimary("Add as new product", () -> openAddProduct(s.barcode));
+                } else {
+                    showPrimary("Request to add this product", () -> openProductRequest(s.barcode));
+                }
+                b.btnScanAgain.setText("Scan again");
+                b.btnScanAgain.setVisibility(View.VISIBLE);
+                break;
+
+            case ERROR:
+                showMessage(s.message);
+                b.btnScanAgain.setText("Try again");
+                b.btnScanAgain.setVisibility(View.VISIBLE);
+                break;
+        }
+        if (s.type == ScanUiState.Type.FOUND) b.btnScanAgain.setText("Scan next item");
+    }
+
+    private void showMessage(String text) {
+        b.tvMessage.setText(text);
+        b.tvMessage.setVisibility(View.VISIBLE);
+    }
+
+    private void showPrimary(String label, Runnable action) {
+        b.btnPrimary.setText(label);
+        b.btnPrimary.setVisibility(View.VISIBLE);
+        primaryAction = action;
+    }
+
+    // ------------------------------------------------- hooks to your own screens
+
+    private void openAddProduct(String barcode) {
+        // TODO: startActivity(new Intent(this, AddProductActivity.class)
+        //         .putExtra("barcode", barcode));
+        Toast.makeText(this, "Open Add Product form for " + barcode, Toast.LENGTH_SHORT).show();
+    }
+
+    private void openProductRequest(String barcode) {
+        // TODO: startActivity(new Intent(this, ProductRequestActivity.class)
+        //         .putExtra("barcode", barcode));
+        Toast.makeText(this, "Open Product Request form for " + barcode, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        analysisExecutor.shutdown();
+    }
+}
