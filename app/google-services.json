@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "344211262727",
+    "project_id": "aptmc-hospital-queue-system",
+    "storage_bucket": "aptmc-hospital-queue-system.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:344211262727:android:7a7c64b01476bac11549a2",
+        "android_client_info": {
+          "package_name": "com.aptmc.hospital"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAi1iK-VXnHWkNXL_NSa-SicJT37oup4AA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
