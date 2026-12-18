@@ -227,11 +227,11 @@ public class ProductListFragment extends Fragment {
 
         dialogBinding.tvDialogName.setText(product.getName());
 
-        String amountStr = product.getAmount() > 0 ? (product.getAmount() == (int) product.getAmount() ? String.format(Locale.US, "%d", (int) product.getAmount()) : String.format(Locale.US, "%.1f", product.getAmount())) + " " + product.getUnit() : product.getUnit();
+        String amountStr = product.getAmount() > 0 ? (product.getAmount() == (int) product.getAmount() ? String.format(Locale.US, "%d", (int) product.getAmount()) : String.format(Locale.US, "%.1f", product.getAmount())) + " " + product.getUnit() : "N/A";
         String details = "Category: " + (product.getCategory() == null || product.getCategory().isEmpty() ? "None" : product.getCategory())
-                + "\nAmount: " + amountStr
+                + "\nAmount / Size: " + amountStr
                 + "\nPrice: ₱" + String.format(Locale.US, "%.2f", product.getPrice())
-                + "\nStock: " + product.getStock() + " " + product.getUnit()
+                + "\nStock Quantity: " + product.getStock() + " units"
                 + "\nLow Stock Threshold: " + product.getLowStockThreshold()
                 + "\nBarcode: " + product.getBarcode();
         dialogBinding.tvDialogDetails.setText(details);

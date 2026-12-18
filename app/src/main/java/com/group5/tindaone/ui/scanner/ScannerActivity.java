@@ -237,7 +237,7 @@ public class ScannerActivity extends AppCompatActivity {
                 b.productGroup.setVisibility(View.VISIBLE);
                 b.tvName.setText(p.getName());
                 b.tvPrice.setText(String.format(Locale.US, "\u20B1%.2f", p.getPrice()));
-                b.tvStock.setText("Stock: " + p.getStock() + " " + p.getUnit());
+                b.tvStock.setText("Stock: " + p.getStock() + " units");
                 b.tvLowStock.setVisibility(p.getIsLowStock() ? View.VISIBLE : View.GONE);
                 b.btnScanAgain.setVisibility(View.VISIBLE);
                 break;
