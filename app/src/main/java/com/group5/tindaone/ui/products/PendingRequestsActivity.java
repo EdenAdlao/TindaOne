@@ -80,20 +80,43 @@ public class PendingRequestsActivity extends AppCompatActivity implements Pendin
         if (registration != null) registration.remove();
     }
 
+
     @Override
     public void onApprove(PendingRequest request) {
         if (admin == null) {
             Toast.makeText(this, "Still loading your profile. Try again.", Toast.LENGTH_SHORT).show();
             return;
         }
-        catalogRepository.approveRequest(request.getId(), request.getProductData(), admin, new RepoCallback<Void>() {
-            @Override public void onSuccess(Void result) {
-                Toast.makeText(PendingRequestsActivity.this, "Request approved & product added", Toast.LENGTH_SHORT).show();
+
+        RepoCallback<Void> callback = new RepoCallback<Void>() {
+            @Override
+            public void onSuccess(Void result) {
+                Toast.makeText(
+                        PendingRequestsActivity.this,
+                        "Request approved",
+                        Toast.LENGTH_SHORT
+                ).show();
             }
-            @Override public void onError(String message) {
-                Toast.makeText(PendingRequestsActivity.this, message, Toast.LENGTH_LONG).show();
+
+            @Override
+            public void onError(String message) {
+                Toast.makeText(
+                        PendingRequestsActivity.this,
+                        message,
+                        Toast.LENGTH_LONG
+                ).show();
             }
-        });
+        };
+
+        if ("price_change".equals(request.getType())) {
+            catalogRepository.approvePriceChangeRequest(
+                    request.getId(), admin, callback
+            );
+        } else {
+            catalogRepository.approveRequest(
+                    request.getId(), request.getProductData(), admin, callback
+            );
+        }
     }
 
     @Override

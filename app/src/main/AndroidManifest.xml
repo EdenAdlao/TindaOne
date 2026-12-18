@@ -37,6 +37,7 @@
 
         <activity android:name=".ui.scanner.ScannerActivity" android:exported="false" />
 
+        <activity android:name=".ui.logs.ActivityLogActivity" android:exported="false" />
         <activity android:name=".ui.products.AddProductActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.products.PendingRequestsActivity" android:exported="false" />
         <activity android:name=".ui.users.ManageUsersActivity" android:exported="false" />

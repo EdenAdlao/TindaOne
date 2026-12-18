@@ -120,12 +120,17 @@ public class AddProductActivity extends AppCompatActivity {
                 user = result;
                 boolean admin = user.isAdmin();
                 if (editBarcode != null && !editBarcode.isEmpty()) {
-                    b.tvTitle.setText("Edit product");
-                    b.btnSave.setText("Update product");
+                    if (admin) {
+                        b.tvTitle.setText("Edit product");
+                        b.btnSave.setText("Update product");
+                    } else {
+                        setupTinderaPriceChangeMode();
+                    }
                 } else {
                     b.tvTitle.setText(admin ? "Add product" : "Request product");
                     b.btnSave.setText(admin ? "Save product" : "Send request");
                 }
+
                 b.btnSave.setEnabled(true);
                 setNoBarcodeMode(noBarcodeMode);
             }
@@ -172,6 +177,29 @@ public class AddProductActivity extends AppCompatActivity {
                         }
                     }
                 });
+    }
+
+    private void setupTinderaPriceChangeMode() {
+        b.tvTitle.setText("Request price change");
+        b.btnSave.setText("Send price-change request");
+
+        // Tinderas may only change the product price.
+        b.etName.setEnabled(false);
+        b.etCategory.setEnabled(false);
+        b.etAmount.setEnabled(false);
+        b.etUnit.setEnabled(false);
+        b.etStock.setEnabled(false);
+        b.etPrice.setEnabled(true);
+        b.etThreshold.setEnabled(false);
+        b.etBarcode.setEnabled(false);
+
+        // Hide controls unrelated to a price-change request.
+        b.btnTakePhoto.setVisibility(View.GONE);
+        b.btnChoosePhoto.setVisibility(View.GONE);
+        b.btnScanBarcode.setVisibility(View.GONE);
+        b.toggleBarcode.setVisibility(View.GONE);
+        b.btnGenerate.setVisibility(View.GONE);
+        b.layoutLabelActions.setVisibility(View.GONE);
     }
 
     // ------------------------------------------------------------- barcode
@@ -335,16 +363,47 @@ public class AddProductActivity extends AppCompatActivity {
         setSaving(true);
         final String savedBarcode = barcode;
         if (editBarcode != null && !editBarcode.isEmpty()) {
-            repository.updateProduct(product, user, new RepoCallback<Void>() {
-                @Override public void onSuccess(Void result) {
-                    Toast.makeText(AddProductActivity.this, "Product updated", Toast.LENGTH_SHORT).show();
-                    finishWithResult(editBarcode);
-                }
-                @Override public void onError(String message) {
-                    setSaving(false);
-                    showError(message);
-                }
-            });
+
+            if (user.isAdmin()) {
+                // Admin can update the product directly.
+                repository.updateProduct(product, user, new RepoCallback<Void>() {
+                    @Override
+                    public void onSuccess(Void result) {
+                        Toast.makeText(AddProductActivity.this,
+                                "Product updated", Toast.LENGTH_SHORT).show();
+                        finishWithResult(editBarcode);
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        setSaving(false);
+                        showError(message);
+                    }
+                });
+
+            } else {
+                // Tindera must request approval for a price change.
+                repository.submitPriceChangeRequest(
+                        editBarcode,
+                        price,
+                        user,
+                        new RepoCallback<Void>() {
+                            @Override
+                            public void onSuccess(Void result) {
+                                Toast.makeText(AddProductActivity.this,
+                                        "Price-change request sent to Admin",
+                                        Toast.LENGTH_LONG).show();
+                                finishWithResult(editBarcode);
+                            }
+
+                            @Override
+                            public void onError(String message) {
+                                setSaving(false);
+                                showError(message);
+                            }
+                        }
+                );
+            }
         } else if (user.isAdmin()) {
             repository.createProduct(product, user, new RepoCallback<Product>() {
                 @Override public void onSuccess(Product result) {

@@ -13,6 +13,7 @@ import com.group5.tindaone.data.AuthRepository;
 import com.group5.tindaone.databinding.ActivityMainBinding;
 import com.group5.tindaone.ui.login.LoginActivity;
 import com.group5.tindaone.ui.products.ProductListFragment;
+import com.group5.tindaone.ui.restock.RestockFragment;
 import com.group5.tindaone.ui.scanner.ScannerActivity;
 
 /** Shell with the bottom bar. The center circular button opens the scanner. */
@@ -61,14 +62,17 @@ public class MainActivity extends AppCompatActivity {
         } else if (id == R.id.nav_products) {
             fragment = new ProductListFragment();
         } else if (id == R.id.nav_restock) {
-            fragment = PlaceholderFragment.newInstance("Restock list",
-                    "Coming later: low-stock items with a \"Bought\" button.");
+            fragment = new RestockFragment();
         } else {
             fragment = new MoreFragment();
         }
         getSupportFragmentManager().beginTransaction()
                 .replace(R.id.container, fragment)
                 .commit();
+    }
+
+    public void selectTab(int itemId) {
+        b.bottomNav.setSelectedItemId(itemId);
     }
 
     private void goToLogin() {

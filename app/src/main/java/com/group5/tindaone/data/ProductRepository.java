@@ -86,6 +86,7 @@ public class ProductRepository {
         db.runTransaction(transaction -> {
             // All reads must come before any writes in a Firestore transaction
             DocumentSnapshot snap = transaction.get(productRef);
+            DocumentSnapshot replSnap = transaction.get(replenishmentRef);
             Product product = snap.toObject(Product.class);
             if (product == null) {
                 throw new IllegalStateException("Product not found");
@@ -107,13 +108,14 @@ public class ProductRepository {
                 restock.put("productName", product.getName());
                 restock.put("currentStock", newStock);
                 restock.put("lowStockThreshold", product.getLowStockThreshold());
-                // simple suggestion: restock up to double the threshold
                 restock.put("suggestedQty",
                         Math.max(product.getLowStockThreshold() * 2 - newStock, 1));
-                restock.put("status", "pending");
-                restock.put("addedAt", FieldValue.serverTimestamp());
+                if (!replSnap.exists()) {            // only brand-new entries start as pending
+                    restock.put("status", "pending");
+                    restock.put("addedAt", FieldValue.serverTimestamp());
+                }
                 transaction.set(replenishmentRef, restock, SetOptions.merge());
-            } else {
+            } else if (replSnap.exists()) {
                 transaction.delete(replenishmentRef);
             }
 

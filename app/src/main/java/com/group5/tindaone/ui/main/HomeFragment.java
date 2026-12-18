@@ -16,6 +16,19 @@ import com.group5.tindaone.databinding.FragmentHomeBinding;
 import com.group5.tindaone.model.AppUser;
 import com.group5.tindaone.ui.products.PendingRequestsActivity;
 
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.group5.tindaone.R;
+import com.group5.tindaone.databinding.ItemDashPanelBinding;
+import com.group5.tindaone.databinding.ItemDashRowBinding;
+import com.group5.tindaone.ui.logs.ActivityLogActivity;
+import com.group5.tindaone.util.LogFormat;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+
 /** Role-based dashboard: Admin sees oversight numbers, Tindera sees her own work. */
 public class HomeFragment extends Fragment {
 
@@ -63,6 +76,12 @@ public class HomeFragment extends Fragment {
         home.getLowStock().observe(getViewLifecycleOwner(), n -> b.tvStatLow.setText(format(n)));
         home.getPendingRequests().observe(getViewLifecycleOwner(), n -> b.tvStatThird.setText(format(n)));
         home.getActiveTinderas().observe(getViewLifecycleOwner(), n -> b.tvStatFourth.setText(format(n)));
+
+        if (admin) {
+            showAdminPanels(home);
+        } else {
+            b.sectionAdmin.setVisibility(View.GONE);
+        }
     }
 
     private static String format(Integer n) {
@@ -73,5 +92,81 @@ public class HomeFragment extends Fragment {
     public void onDestroyView() {
         super.onDestroyView();
         b = null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void showAdminPanels(HomeViewModel home) {
+        b.sectionAdmin.setVisibility(View.VISIBLE);
+        b.sectionAdmin.removeAllViews();
+
+        ItemDashPanelBinding activities = addPanel("Recent activity", "No activity yet.",
+                v -> startActivity(new Intent(requireContext(), ActivityLogActivity.class)));
+        ItemDashPanelBinding requests = addPanel("Recent requests", "No requests yet.",
+                v -> startActivity(new Intent(requireContext(), PendingRequestsActivity.class)));
+        ItemDashPanelBinding lowStock = addPanel("Low in stock", "Nothing is running low.",
+                v -> ((MainActivity) requireActivity()).selectTab(R.id.nav_restock));
+
+        home.getRecentActivities().observe(getViewLifecycleOwner(), docs -> {
+            List<String[]> rows = new ArrayList<>();
+            for (DocumentSnapshot d : docs) {
+                rows.add(new String[]{LogFormat.title(d), LogFormat.detail(d)});
+            }
+            fill(activities, rows);
+        });
+
+        home.getRecentRequests().observe(getViewLifecycleOwner(), docs -> {
+            List<String[]> rows = new ArrayList<>();
+            for (DocumentSnapshot d : docs) {
+                Map<String, Object> data = (Map<String, Object>) d.get("productData");
+                String name = data != null && data.get("name") != null
+                        ? String.valueOf(data.get("name")) : "Product";
+                boolean priceChange = "price_change".equals(d.getString("type"));
+                String who = d.getString("requestedByName");
+                String status = d.getString("status");
+                rows.add(new String[]{
+                        (priceChange ? "Price change: " : "New product: ") + name,
+                        (who == null ? "Staff" : who) + " \u00B7 " + (status == null ? "pending" : status)});
+            }
+            fill(requests, rows);
+        });
+
+        home.getLowStockItems().observe(getViewLifecycleOwner(), docs -> {
+            List<DocumentSnapshot> sorted = new ArrayList<>(docs);
+            // most recently changed first; a null time means the write is still pending, so newest
+            Collections.sort(sorted, (x, y) -> Long.compare(millis(y), millis(x)));
+            List<String[]> rows = new ArrayList<>();
+            for (int i = 0; i < Math.min(5, sorted.size()); i++) {
+                DocumentSnapshot d = sorted.get(i);
+                rows.add(new String[]{
+                        String.valueOf(d.get("name")),
+                        "Stock " + d.get("stock") + " \u00B7 alert at " + d.get("lowStockThreshold")});
+            }
+            fill(lowStock, rows);
+        });
+    }
+
+    private static long millis(DocumentSnapshot d) {
+        Date t = d.getDate("updatedAt");
+        return t == null ? Long.MAX_VALUE : t.getTime();
+    }
+
+    private ItemDashPanelBinding addPanel(String title, String emptyText, View.OnClickListener onMore) {
+        ItemDashPanelBinding p = ItemDashPanelBinding.inflate(getLayoutInflater(), b.sectionAdmin, false);
+        p.tvTitle.setText(title);
+        p.tvEmpty.setText(emptyText);
+        p.tvViewMore.setOnClickListener(onMore);
+        b.sectionAdmin.addView(p.getRoot());
+        return p;
+    }
+
+    private void fill(ItemDashPanelBinding p, List<String[]> rows) {
+        p.list.removeAllViews();
+        p.tvEmpty.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
+        for (String[] r : rows) {
+            ItemDashRowBinding row = ItemDashRowBinding.inflate(getLayoutInflater(), p.list, false);
+            row.tvPrimary.setText(r[0]);
+            row.tvSecondary.setText(r[1]);
+            p.list.addView(row.getRoot());
+        }
     }
 }
