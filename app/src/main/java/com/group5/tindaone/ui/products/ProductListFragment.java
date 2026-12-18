@@ -87,10 +87,10 @@ public class ProductListFragment extends Fragment {
             adapter.setGrid(isGrid);
             if (isGrid) {
                 b.recycler.setLayoutManager(new GridLayoutManager(requireContext(), 2));
-                b.btnLayoutToggle.setImageResource(R.drawable.ic_list);
+                b.btnLayoutToggle.setIconResource(R.drawable.ic_list);
             } else {
                 b.recycler.setLayoutManager(new LinearLayoutManager(requireContext()));
-                b.btnLayoutToggle.setImageResource(R.drawable.ic_grid);
+                b.btnLayoutToggle.setIconResource(R.drawable.ic_grid);
             }
         });
 

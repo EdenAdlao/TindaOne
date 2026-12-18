@@ -3,11 +3,25 @@
     <style name="Base.Theme.TindaOne" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">#1F6F4A</item>
         <item name="colorOnPrimary">#FFFFFF</item>
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+        <item name="colorPrimaryContainer">#E8F5E9</item>
+        <item name="colorOnPrimaryContainer">#1F6F4A</item>
+
+        <item name="colorSecondary">#1F6F4A</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSecondaryContainer">#E8F5E9</item>
+        <item name="colorOnSecondaryContainer">#1F6F4A</item>
+
+        <!-- Custom Chip Style -->
+        <item name="chipStyle">@style/TindaOne.Chip</item>
     </style>
 
     <style name="Theme.TindaOne" parent="Base.Theme.TindaOne" />
 
-
+    <style name="TindaOne.Chip" parent="Widget.Material3.Chip.Filter">
+        <item name="chipBackgroundColor">@color/chip_background_selector</item>
+        <item name="android:textColor">@color/chip_text_selector</item>
+        <item name="checkedIconTint">#1F6F4A</item>
+        <item name="chipStrokeColor">@color/chip_stroke_selector</item>
+        <item name="chipStrokeWidth">1dp</item>
+    </style>
 </resources>
