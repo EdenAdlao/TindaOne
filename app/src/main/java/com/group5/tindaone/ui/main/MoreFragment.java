@@ -1,3 +1,4 @@
+
 package com.group5.tindaone.ui.main;
 
 import android.content.Intent;
@@ -17,6 +18,7 @@ import com.group5.tindaone.R;
 import com.group5.tindaone.data.AuthRepository;
 import com.group5.tindaone.databinding.FragmentMoreBinding;
 import com.group5.tindaone.ui.login.LoginActivity;
+import com.group5.tindaone.ui.logs.ActivityLogActivity;
 import com.group5.tindaone.ui.products.PendingRequestsActivity;
 import com.group5.tindaone.ui.users.ActivityLogsActivity;
 import com.group5.tindaone.ui.users.ManageUsersActivity;
@@ -24,65 +26,136 @@ import com.group5.tindaone.ui.users.ManageUsersActivity;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Profile and log out. Admin-only items, tindera product requests, and activity logs are here. */
+/**
+ * Profile and log out.
+ * Admin-only items (activity log, manage users, pending requests) are here.
+ */
 public class MoreFragment extends Fragment {
 
     private FragmentMoreBinding b;
 
     @Nullable
     @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
-                             @Nullable Bundle savedInstanceState) {
+    public View onCreateView(
+            @NonNull LayoutInflater inflater,
+            @Nullable ViewGroup container,
+            @Nullable Bundle savedInstanceState) {
+
         b = FragmentMoreBinding.inflate(inflater, container, false);
         return b.getRoot();
     }
 
     @Override
-    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        MainViewModel main = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
+    public void onViewCreated(
+            @NonNull View view,
+            @Nullable Bundle savedInstanceState) {
+
+        MainViewModel main =
+                new ViewModelProvider(requireActivity()).get(MainViewModel.class);
+
         main.getUser().observe(getViewLifecycleOwner(), user -> {
+
             if (user == null) return;
+
             b.tvName.setText(user.getName());
             b.tvEmail.setText(user.getEmail());
-            b.tvRoleInfo.setText(user.isAdmin() ? "Role: Admin (store owner)" : "Role: Tindera (staff)");
+
+            b.tvRoleInfo.setText(
+                    user.isAdmin()
+                            ? "Role: Admin (store owner)"
+                            : "Role: Tindera (staff)"
+            );
 
             List<String> actions = new ArrayList<>();
+
             if (user.isAdmin()) {
                 actions.add("Manage Tinderas");
                 actions.add("Review pending requests");
+                actions.add("Activity log");
             } else {
                 actions.add("My product requests");
+                actions.add("My activity");
             }
-            actions.add("Activity Logs");
 
-            ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
-                    R.layout.item_more_action, R.id.tvActionTitle, actions);
+            ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                    requireContext(),
+                    R.layout.item_more_action,
+                    R.id.tvActionTitle,
+                    actions
+            );
+
             b.listViewActions.setAdapter(adapter);
             b.listViewActions.setVisibility(View.VISIBLE);
-            b.listViewActions.setOnItemClickListener((parent, v, position, id) -> {
-                String action = actions.get(position);
-                if ("Manage Tinderas".equals(action)) {
-                    startActivity(new Intent(requireContext(), ManageUsersActivity.class));
-                } else if ("Review pending requests".equals(action) || "My product requests".equals(action)) {
-                    startActivity(new Intent(requireContext(), PendingRequestsActivity.class));
-                } else if ("Activity Logs".equals(action)) {
-                    startActivity(new Intent(requireContext(), ActivityLogsActivity.class));
-                }
-            });
+
+            b.listViewActions.setOnItemClickListener(
+                    (parent, v, position, id) -> {
+
+                        String action = actions.get(position);
+
+                        if ("Manage Tinderas".equals(action)) {
+
+                            startActivity(new Intent(
+                                    requireContext(),
+                                    ManageUsersActivity.class
+                            ));
+
+                        } else if ("Review pending requests".equals(action) || "My product requests".equals(action)) {
+
+                            startActivity(new Intent(
+                                    requireContext(),
+                                    PendingRequestsActivity.class
+                            ));
+
+                        } else if ("Activity log".equals(action)) {
+
+                            startActivity(new Intent(
+                                    requireContext(),
+                                    ActivityLogActivity.class
+                            ));
+
+                        } else if ("My activity".equals(action)) {
+
+                            startActivity(
+                                    new Intent(
+                                            requireContext(),
+                                            ActivityLogActivity.class
+                                    ).putExtra(
+                                            ActivityLogActivity.EXTRA_MINE,
+                                            true
+                                    )
+                            );
+                        }
+                    }
+            );
         });
 
-        b.btnLogout.setOnClickListener(v -> new AlertDialog.Builder(requireContext())
-                .setTitle("Log out?")
-                .setMessage("Are you sure you want to log out of TindaOne?")
-                .setPositiveButton("Log out", (dialog, which) -> performLogout())
-                .setNegativeButton("Cancel", null)
-                .show());
+        b.btnLogout.setOnClickListener(v ->
+                new AlertDialog.Builder(requireContext())
+                        .setTitle("Log out?")
+                        .setMessage("Are you sure you want to log out of TindaOne?")
+                        .setPositiveButton(
+                                "Log out",
+                                (dialog, which) -> performLogout()
+                        )
+                        .setNegativeButton("Cancel", null)
+                        .show()
+        );
     }
 
     private void performLogout() {
+
         new AuthRepository().signOut();
-        Intent intent = new Intent(requireContext(), LoginActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+
+        Intent intent = new Intent(
+                requireContext(),
+                LoginActivity.class
+        );
+
+        intent.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK |
+                        Intent.FLAG_ACTIVITY_CLEAR_TASK
+        );
+
         startActivity(intent);
     }
 
