@@ -18,12 +18,13 @@ import com.group5.tindaone.data.AuthRepository;
 import com.group5.tindaone.databinding.FragmentMoreBinding;
 import com.group5.tindaone.ui.login.LoginActivity;
 import com.group5.tindaone.ui.products.PendingRequestsActivity;
+import com.group5.tindaone.ui.users.ActivityLogsActivity;
 import com.group5.tindaone.ui.users.ManageUsersActivity;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Profile and log out. Admin-only items (activity log, manage users, pending requests) are here. */
+/** Profile and log out. Admin-only items, tindera product requests, and activity logs are here. */
 public class MoreFragment extends Fragment {
 
     private FragmentMoreBinding b;
@@ -49,24 +50,25 @@ public class MoreFragment extends Fragment {
             if (user.isAdmin()) {
                 actions.add("Manage Tinderas");
                 actions.add("Review pending requests");
-            }
-
-            if (!actions.isEmpty()) {
-                ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
-                        R.layout.item_more_action, R.id.tvActionTitle, actions);
-                b.listViewActions.setAdapter(adapter);
-                b.listViewActions.setVisibility(View.VISIBLE);
-                b.listViewActions.setOnItemClickListener((parent, v, position, id) -> {
-                    String action = actions.get(position);
-                    if ("Manage Tinderas".equals(action)) {
-                        startActivity(new Intent(requireContext(), ManageUsersActivity.class));
-                    } else if ("Review pending requests".equals(action)) {
-                        startActivity(new Intent(requireContext(), PendingRequestsActivity.class));
-                    }
-                });
             } else {
-                b.listViewActions.setVisibility(View.GONE);
+                actions.add("My product requests");
             }
+            actions.add("Activity Logs");
+
+            ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
+                    R.layout.item_more_action, R.id.tvActionTitle, actions);
+            b.listViewActions.setAdapter(adapter);
+            b.listViewActions.setVisibility(View.VISIBLE);
+            b.listViewActions.setOnItemClickListener((parent, v, position, id) -> {
+                String action = actions.get(position);
+                if ("Manage Tinderas".equals(action)) {
+                    startActivity(new Intent(requireContext(), ManageUsersActivity.class));
+                } else if ("Review pending requests".equals(action) || "My product requests".equals(action)) {
+                    startActivity(new Intent(requireContext(), PendingRequestsActivity.class));
+                } else if ("Activity Logs".equals(action)) {
+                    startActivity(new Intent(requireContext(), ActivityLogsActivity.class));
+                }
+            });
         });
 
         b.btnLogout.setOnClickListener(v -> new AlertDialog.Builder(requireContext())

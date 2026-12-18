@@ -39,6 +39,7 @@
 
         <activity android:name=".ui.products.AddProductActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.products.PendingRequestsActivity" android:exported="false" />
+        <activity android:name=".ui.users.ActivityLogsActivity" android:exported="false" />
         <activity android:name=".ui.users.ManageUsersActivity" android:exported="false" />
         <activity android:name=".ui.users.AddTinderaActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     </application>

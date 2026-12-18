@@ -30,7 +30,7 @@
             android:layout_height="24dp"
             android:contentDescription="Open action"
             android:rotation="180"
-            android:src="@drawable/ic_back"
+            android:src="@drawable/ic_baseline_arrow_circle_left_24"
             app:tint="?attr/colorPrimary" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
