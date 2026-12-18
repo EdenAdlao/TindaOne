@@ -5,6 +5,7 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Query;
 import com.group5.tindaone.model.AppUser;
@@ -27,12 +28,20 @@ public class HomeViewModel extends ViewModel {
     private final MutableLiveData<Integer> pendingRequests = new MutableLiveData<>(); // Admin: all; Tindera: own
     private final MutableLiveData<Integer> activeTinderas = new MutableLiveData<>();  // Admin only
 
+    private final MutableLiveData<List<DocumentSnapshot>> recentActivities = new MutableLiveData<>(new ArrayList<>());
+    private final MutableLiveData<List<DocumentSnapshot>> recentRequests = new MutableLiveData<>(new ArrayList<>());
+    private final MutableLiveData<List<DocumentSnapshot>> lowStockItems = new MutableLiveData<>(new ArrayList<>());
+
     private boolean started = false;
 
     public LiveData<Integer> getProducts() { return products; }
     public LiveData<Integer> getLowStock() { return lowStock; }
     public LiveData<Integer> getPendingRequests() { return pendingRequests; }
     public LiveData<Integer> getActiveTinderas() { return activeTinderas; }
+
+    public LiveData<List<DocumentSnapshot>> getRecentActivities() { return recentActivities; }
+    public LiveData<List<DocumentSnapshot>> getRecentRequests() { return recentRequests; }
+    public LiveData<List<DocumentSnapshot>> getLowStockItems() { return lowStockItems; }
 
     public void start(AppUser user) {
         if (started) return;
@@ -48,6 +57,13 @@ public class HomeViewModel extends ViewModel {
             listen(db.collection("users")
                     .whereEqualTo("role", "tindera")
                     .whereEqualTo("isActive", true), activeTinderas);
+            listenDocs(db.collection("activityLogs")
+                    .orderBy("timestamp", Query.Direction.DESCENDING).limit(5), recentActivities);
+            listenDocs(db.collection("requests")
+                    .orderBy("createdAt", Query.Direction.DESCENDING).limit(5), recentRequests);
+            listenDocs(db.collection("products")
+                    .whereEqualTo("isLowStock", true)
+                    .whereEqualTo("isActive", true), lowStockItems);   // sorted and cut to 5 in the fragment
         } else {
             // The query must match the security rule: Tinderas may only read their own requests.
             listen(db.collection("requests")
@@ -59,6 +75,12 @@ public class HomeViewModel extends ViewModel {
     private void listen(Query query, MutableLiveData<Integer> target) {
         listeners.add(query.addSnapshotListener((snapshot, error) ->
                 target.postValue(error != null || snapshot == null ? -1 : snapshot.size())));
+    }
+
+    private void listenDocs(Query query, MutableLiveData<List<DocumentSnapshot>> target) {
+        listeners.add(query.addSnapshotListener((snapshot, error) ->
+                target.postValue(error != null || snapshot == null
+                        ? new ArrayList<>() : snapshot.getDocuments())));
     }
 
     @Override
