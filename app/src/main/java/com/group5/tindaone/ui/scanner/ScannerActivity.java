@@ -107,7 +107,7 @@ public class ScannerActivity extends AppCompatActivity {
         b.btnTorch.setOnClickListener(v -> toggleTorch());
         b.btnMinus1.setOnClickListener(v -> viewModel.adjustStock(-1));
         b.btnPlus1.setOnClickListener(v -> viewModel.adjustStock(1));
-        b.btnPlus10.setOnClickListener(v -> viewModel.adjustStock(10));
+        b.btnPlus10.setOnClickListener(v -> viewModel.adjustStock(5));
         b.btnScanAgain.setOnClickListener(v -> viewModel.scanAgain());
         b.btnPrimary.setOnClickListener(v -> {
             if (primaryAction != null) primaryAction.run();
