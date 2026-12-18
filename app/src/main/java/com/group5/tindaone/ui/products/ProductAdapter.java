@@ -5,6 +5,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.util.LruCache;
+import android.widget.CheckBox;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -18,13 +19,17 @@ import com.group5.tindaone.util.ImageUtils;
 import com.group5.tindaone.model.Product;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public class ProductAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     public interface Listener {
         void onProductClick(Product product);
+        void onProductLongClick(Product product);
+        void onSelectionChanged();
     }
 
     private static final int VIEW_TYPE_LIST = 0;
@@ -34,6 +39,8 @@ public class ProductAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     private final List<Product> items = new ArrayList<>();
     private final Listener listener;
     private boolean isGrid = false;
+    private boolean selectionMode = false;
+    private final Set<String> selectedBarcodes = new HashSet<>();
 
     public ProductAdapter(Listener listener) {
         this.listener = listener;
@@ -44,6 +51,46 @@ public class ProductAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             this.isGrid = grid;
             notifyDataSetChanged();
         }
+    }
+
+    public void setSelectionMode(boolean mode) {
+        if (this.selectionMode != mode) {
+            this.selectionMode = mode;
+            if (!mode) selectedBarcodes.clear();
+            notifyDataSetChanged();
+        }
+    }
+
+    public boolean isSelectionMode() {
+        return selectionMode;
+    }
+
+    public Set<String> getSelectedBarcodes() {
+        return selectedBarcodes;
+    }
+
+    public void toggleSelection(String barcode) {
+        if (selectedBarcodes.contains(barcode)) {
+            selectedBarcodes.remove(barcode);
+        } else {
+            selectedBarcodes.add(barcode);
+        }
+        notifyDataSetChanged();
+        if (listener != null) listener.onSelectionChanged();
+    }
+
+    public void selectAll(List<Product> currentFiltered) {
+        for (Product p : currentFiltered) {
+            selectedBarcodes.add(p.getBarcode());
+        }
+        notifyDataSetChanged();
+        if (listener != null) listener.onSelectionChanged();
+    }
+
+    public void clearSelection() {
+        selectedBarcodes.clear();
+        notifyDataSetChanged();
+        if (listener != null) listener.onSelectionChanged();
     }
 
     public void submit(List<Product> list) {
@@ -80,6 +127,7 @@ public class ProductAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         TextView tvTag = itemView.findViewById(R.id.tvTag);
         ImageView ivThumb = itemView.findViewById(R.id.ivThumb);
         TextView tvInitials = itemView.findViewById(R.id.tvInitials);
+        CheckBox checkbox = itemView.findViewById(R.id.checkbox);
 
         tvName.setText(p.getName());
         String amountStr = p.getAmount() > 0 ? (p.getAmount() == (int) p.getAmount() ? String.format(Locale.US, "%d", (int) p.getAmount()) : String.format(Locale.US, "%.1f", p.getAmount())) + " " + p.getUnit() : "";
@@ -88,15 +136,18 @@ public class ProductAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         tvDetails.setText(detailsText);
 
         if (p.getIsLowStock()) {
-            tvTag.setText("Low stock");
-            tvTag.setTextColor(0xFFB3261E);
-            tvTag.setVisibility(View.VISIBLE);
-        } else if (p.getIsBarcodeGenerated()) {
-            tvTag.setText("In-store label");
-            tvTag.setTextColor(0xFF5F6B63);
+            tvTag.setText("");
             tvTag.setVisibility(View.VISIBLE);
         } else {
             tvTag.setVisibility(View.GONE);
+        }
+
+        if (selectionMode) {
+            checkbox.setVisibility(View.VISIBLE);
+            checkbox.setChecked(selectedBarcodes.contains(p.getBarcode()));
+        } else {
+            checkbox.setVisibility(View.GONE);
+            checkbox.setChecked(false);
         }
 
         Bitmap photo = null;
@@ -120,8 +171,22 @@ public class ProductAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         }
 
         itemView.setOnClickListener(v -> {
-            if (listener != null) listener.onProductClick(p);
+            if (selectionMode) {
+                toggleSelection(p.getBarcode());
+            } else {
+                if (listener != null) listener.onProductClick(p);
+            }
         });
+
+        itemView.setOnLongClickListener(v -> {
+            if (!selectionMode) {
+                if (listener != null) listener.onProductLongClick(p);
+                return true;
+            }
+            return false;
+        });
+
+        checkbox.setOnClickListener(v -> toggleSelection(p.getBarcode()));
     }
 
     @Override
