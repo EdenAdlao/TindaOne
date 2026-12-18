@@ -27,7 +27,7 @@
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:contentDescription="Go back"
-                app:icon="@drawable/ic_back"
+                app:icon="@drawable/ic_baseline_arrow_circle_left_24"
                 app:iconTint="?attr/colorPrimary" />
 
             <TextView

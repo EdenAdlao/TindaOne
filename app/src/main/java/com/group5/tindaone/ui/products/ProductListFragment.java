@@ -19,6 +19,9 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.chip.Chip;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.SetOptions;
 import com.group5.tindaone.R;
 import com.group5.tindaone.data.CatalogRepository;
 import com.group5.tindaone.data.RepoCallback;
@@ -26,20 +29,43 @@ import com.group5.tindaone.databinding.DialogProductDetailsBinding;
 import com.group5.tindaone.databinding.FragmentProductsBinding;
 import com.group5.tindaone.model.AppUser;
 import com.group5.tindaone.model.Product;
+import com.group5.tindaone.ui.main.MainActivity;
 import com.group5.tindaone.ui.main.MainViewModel;
 import com.group5.tindaone.util.ImageUtils;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
-/** Products tab: live list, search, "Low stock" filter, category tabs, price sorting, and the Add / Request product button. */
+/** Products tab: live list, search, "Low stock" filter, category tabs, price sorting, multi-select, and add button. */
 public class ProductListFragment extends Fragment {
 
     private FragmentProductsBinding b;
-    private final ProductAdapter adapter = new ProductAdapter(this::onProductClick);
+    private final ProductAdapter adapter = new ProductAdapter(new ProductAdapter.Listener() {
+        @Override
+        public void onProductClick(Product product) {
+            showProductDetailsDialog(product);
+        }
+
+        @Override
+        public void onProductLongClick(Product product) {
+            adapter.setSelectionMode(true);
+            adapter.toggleSelection(product.getBarcode());
+            updateSelectionUi();
+        }
+
+        @Override
+        public void onSelectionChanged() {
+            updateSelectionUi();
+        }
+    });
+
     private List<Product> all = new ArrayList<>();
+    private List<Product> shownList = new ArrayList<>();
     private String query = "";
     private boolean lowOnly = false;
     private String selectedCategory = null; // null or empty means All
@@ -59,6 +85,12 @@ public class ProductListFragment extends Fragment {
         b.recycler.setLayoutManager(new LinearLayoutManager(requireContext()));
         b.recycler.setAdapter(adapter);
 
+        b.btnBack.setOnClickListener(v -> {
+            if (requireActivity() instanceof MainActivity) {
+                ((MainActivity) requireActivity()).selectTab(R.id.nav_home);
+            }
+        });
+
         ProductListViewModel viewModel = new ViewModelProvider(this).get(ProductListViewModel.class);
         viewModel.getProducts().observe(getViewLifecycleOwner(), list -> {
             all = list;
@@ -72,11 +104,9 @@ public class ProductListFragment extends Fragment {
             }
         });
 
-        // The button label depends on the role
         MainViewModel main = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
         main.getUser().observe(getViewLifecycleOwner(), user -> {
             if (user == null) return;
-            b.btnAdd.setText(user.isAdmin() ? "+ Add product" : "Request product");
             b.btnAdd.setVisibility(View.VISIBLE);
         });
         b.btnAdd.setOnClickListener(v ->
@@ -92,6 +122,68 @@ public class ProductListFragment extends Fragment {
                 b.recycler.setLayoutManager(new LinearLayoutManager(requireContext()));
                 b.btnLayoutToggle.setIconResource(R.drawable.ic_grid);
             }
+        });
+
+        b.btnCloseSelection.setOnClickListener(v -> adapter.setSelectionMode(false));
+
+        b.cbSelectAll.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (isChecked) {
+                adapter.selectAll(shownList);
+            } else {
+                adapter.clearSelection();
+            }
+        });
+
+        b.btnAddToList.setOnClickListener(v -> {
+            Set<String> selected = adapter.getSelectedBarcodes();
+            if (selected.isEmpty()) {
+                Toast.makeText(requireContext(), "No products selected", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            FirebaseFirestore db = FirebaseFirestore.getInstance();
+            for (String barcode : selected) {
+                Product prod = null;
+                for (Product p : all) {
+                    if (p.getBarcode().equals(barcode)) {
+                        prod = p;
+                        break;
+                    }
+                }
+                if (prod != null) {
+                    Map<String, Object> restock = new HashMap<>();
+                    restock.put("productName", prod.getName());
+                    restock.put("currentStock", prod.getStock());
+                    restock.put("lowStockThreshold", prod.getLowStockThreshold());
+                    restock.put("suggestedQty", Math.max(prod.getLowStockThreshold() * 2 - prod.getStock(), 1));
+                    restock.put("status", "pending");
+                    restock.put("addedAt", FieldValue.serverTimestamp());
+                    db.collection("replenishment").document(barcode).set(restock, SetOptions.merge());
+                }
+            }
+            Toast.makeText(requireContext(), "Added " + selected.size() + " items to restock list", Toast.LENGTH_SHORT).show();
+            adapter.setSelectionMode(false);
+        });
+
+        b.btnRemoveSelected.setOnClickListener(v -> {
+            Set<String> selected = adapter.getSelectedBarcodes();
+            if (selected.isEmpty()) return;
+            new AlertDialog.Builder(requireContext())
+                    .setTitle("Remove " + selected.size() + " products?")
+                    .setMessage("These products will be removed from the active catalog.")
+                    .setPositiveButton("Remove", (d, w) -> {
+                        AppUser user = main.getUser().getValue();
+                        if (user == null) return;
+                        for (String barcode : selected) {
+                            new CatalogRepository().removeProduct(barcode, user, new RepoCallback<Void>() {
+                                @Override public void onSuccess(Void res) {}
+                                @Override public void onError(String msg) {}
+                            });
+                        }
+                        Toast.makeText(requireContext(), "Selected products removed", Toast.LENGTH_SHORT).show();
+                        adapter.setSelectionMode(false);
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
         });
 
         b.etSearch.addTextChangedListener(new TextWatcher() {
@@ -139,6 +231,23 @@ public class ProductListFragment extends Fragment {
                 applyFilter();
             }
         });
+    }
+
+    private void updateSelectionUi() {
+        if (b == null) return;
+        boolean inSelection = adapter.isSelectionMode();
+        int count = adapter.getSelectedBarcodes().size();
+
+        b.layoutNormalHeader.setVisibility(inSelection ? View.GONE : View.VISIBLE);
+        b.layoutSelectionBar.setVisibility(inSelection ? View.VISIBLE : View.GONE);
+        b.layoutSelectionActions.setVisibility(inSelection ? View.VISIBLE : View.GONE);
+
+        b.tvSelectedCount.setText(count + " selected");
+
+        MainViewModel main = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
+        AppUser user = main.getUser().getValue();
+        boolean admin = user != null && user.isAdmin();
+        b.btnRemoveSelected.setVisibility(admin && inSelection ? View.VISIBLE : View.GONE);
     }
 
     private void updateCategoryChips() {
@@ -202,11 +311,12 @@ public class ProductListFragment extends Fragment {
         }
 
         if (sortOrder == 1) {
-            Collections.sort(shown, (a, bStock) -> Double.compare(a.getPrice(), bStock.getPrice()));
+            shown.sort((a, bStock) -> Double.compare(a.getPrice(), bStock.getPrice()));
         } else if (sortOrder == 2) {
-            Collections.sort(shown, (a, bStock) -> Double.compare(bStock.getPrice(), a.getPrice()));
+            shown.sort((a, bStock) -> Double.compare(bStock.getPrice(), a.getPrice()));
         }
 
+        shownList = shown;
         adapter.submit(shown);
         if (shown.isEmpty()) {
             b.tvEmpty.setText(all.isEmpty()
@@ -218,7 +328,7 @@ public class ProductListFragment extends Fragment {
         }
     }
 
-    private void onProductClick(Product product) {
+    private void showProductDetailsDialog(Product product) {
         MainViewModel main = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
         AppUser user = main.getUser().getValue();
 
@@ -254,8 +364,6 @@ public class ProductListFragment extends Fragment {
         AlertDialog dialog = new AlertDialog.Builder(requireContext())
                 .setView(dialogBinding.getRoot())
                 .create();
-
-        dialogBinding.btnDialogClose.setOnClickListener(v -> dialog.dismiss());
 
         if (user != null && user.isAdmin()) {
             dialogBinding.layoutAdminActions.setVisibility(View.VISIBLE);

@@ -25,11 +25,13 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.group5.tindaone.R;
 import com.group5.tindaone.data.ProductRepository;
 import com.group5.tindaone.databinding.FragmentRestockBinding;
 import com.group5.tindaone.model.AppUser;
 import com.group5.tindaone.model.Product;
 import com.group5.tindaone.model.RestockItem;
+import com.group5.tindaone.ui.main.MainActivity;
 import com.group5.tindaone.ui.main.MainViewModel;
 
 import java.io.IOException;
@@ -75,6 +77,12 @@ public class RestockFragment extends Fragment implements RestockAdapter.Listener
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         b.recycler.setLayoutManager(new LinearLayoutManager(requireContext()));
         b.recycler.setAdapter(adapter);
+
+        b.btnBack.setOnClickListener(v -> {
+            if (requireActivity() instanceof MainActivity) {
+                ((MainActivity) requireActivity()).selectTab(R.id.nav_home);
+            }
+        });
 
         MainViewModel main = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
         main.getUser().observe(getViewLifecycleOwner(), u -> user = u);

@@ -11,15 +11,27 @@
         android:orientation="vertical"
         android:padding="20dp">
 
+        <!-- Normal Header -->
         <LinearLayout
+            android:id="@+id/layoutNormalHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <ImageButton
+                android:id="@+id/btnBack"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="Go back"
+                android:src="@drawable/ic_baseline_arrow_circle_left_24"
+                app:tint="?attr/colorPrimary" />
+
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:text="Products"
                 android:textSize="24sp"
@@ -35,11 +47,50 @@
                 app:icon="@drawable/ic_grid"
                 app:iconTint="?attr/colorPrimary" />
 
-            <Button
+            <ImageButton
                 android:id="@+id/btnAdd"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="Add product"
+                android:src="@drawable/ic_add_cart"
+                app:tint="?attr/colorPrimary"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Selection Header Bar -->
+        <LinearLayout
+            android:id="@+id/layoutSelectionBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ImageButton
+                android:id="@+id/btnCloseSelection"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="12dp"
+                android:contentDescription="Close selection"
+                android:src="@drawable/ic_close"
+                app:tint="?attr/colorPrimary" />
+
+            <TextView
+                android:id="@+id/tvSelectedCount"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="0 selected"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <CheckBox
+                android:id="@+id/cbSelectAll"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:visibility="gone" />
+                android:text="Select All" />
         </LinearLayout>
 
         <com.google.android.material.textfield.TextInputLayout
@@ -140,5 +191,39 @@
             android:layout_weight="1"
             android:clipToPadding="false"
             android:paddingBottom="48dp" />
+    </LinearLayout>
+
+    <!-- Multi-Selection Bottom Actions Bar -->
+    <LinearLayout
+        android:id="@+id/layoutSelectionActions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="?attr/colorSurface"
+        android:elevation="8dp"
+        android:orientation="horizontal"
+        android:padding="16dp"
+        android:visibility="gone">
+
+        <Button
+            android:id="@+id/btnAddToList"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:text="Add to list" />
+
+        <Button
+            android:id="@+id/btnRemoveSelected"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:text="Remove"
+            android:textColor="#B3261E"
+            app:strokeColor="#B3261E"
+            android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>
