@@ -94,6 +94,7 @@ public class CatalogRepository {
         productData.put("needsBarcode", product.getBarcode().isEmpty());
         productData.put("name", product.getName());
         productData.put("category", product.getCategory());
+        productData.put("amount", product.getAmount());
         productData.put("unit", product.getUnit());
         productData.put("price", product.getPrice());
         productData.put("stock", product.getStock());
@@ -112,8 +113,25 @@ public class CatalogRepository {
         request.put("reviewedAt", null);
         request.put("createdAt", FieldValue.serverTimestamp());
 
-        db.collection("requests").add(request)
-                .addOnSuccessListener(ref -> callback.onSuccess(null))
+        DocumentReference requestRef = db.collection("requests").document();
+        DocumentReference logRef = db.collection("activityLogs").document();
+
+        Map<String, Object> log = new HashMap<>();
+        log.put("userId", tindera.getUid());
+        log.put("userName", tindera.getName());
+        log.put("action", "product_request");
+        log.put("productName", product.getName());
+        log.put("field", "request");
+        log.put("oldValue", null);
+        log.put("newValue", product.getName());
+        log.put("timestamp", FieldValue.serverTimestamp());
+
+        com.google.firebase.firestore.WriteBatch batch = db.batch();
+        batch.set(requestRef, request);
+        batch.set(logRef, log);
+
+        batch.commit()
+                .addOnSuccessListener(v -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
     }
 
@@ -550,6 +568,22 @@ public class CatalogRepository {
 
                     return null;
                 }).addOnSuccessListener(v -> callback.onSuccess(null))
+                .addOnFailureListener(e -> callback.onError(friendly(e)));
+    }
+
+    /** Tindera: removes/cancels their product request. */
+    public void removeRequest(String requestId, RepoCallback<Void> callback) {
+        db.collection("requests").document(requestId).delete()
+                .addOnSuccessListener(v -> callback.onSuccess(null))
+                .addOnFailureListener(e -> callback.onError(friendly(e)));
+    }
+
+    /** Tindera: updates their pending product request data. */
+    public void updateRequest(String requestId, Map<String, Object> productData, RepoCallback<Void> callback) {
+        Map<String, Object> update = new HashMap<>();
+        update.put("productData", productData);
+        db.collection("requests").document(requestId).update(update)
+                .addOnSuccessListener(v -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
     }
 

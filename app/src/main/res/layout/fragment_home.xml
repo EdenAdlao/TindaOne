@@ -58,11 +58,15 @@
             android:layout_marginTop="20dp"
             android:columnCount="2">
 
+            <!-- 1. Products card -->
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardProducts"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_columnWeight="1"
-                android:layout_margin="5dp">
+                android:layout_margin="5dp"
+                android:clickable="true"
+                android:focusable="true">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -86,11 +90,15 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- 2. Low stock card -->
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardLowStock"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_columnWeight="1"
-                android:layout_margin="5dp">
+                android:layout_margin="5dp"
+                android:clickable="true"
+                android:focusable="true">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -115,6 +123,7 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- 3. Pending requests card -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardStatThird"
                 android:layout_width="0dp"
@@ -146,12 +155,15 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- 4. Active Tinderas card -->
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardStatFourth"
+                android:id="@+id/cardActiveTinderas"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_columnWeight="1"
-                android:layout_margin="5dp">
+                android:layout_margin="5dp"
+                android:clickable="true"
+                android:focusable="true">
 
                 <LinearLayout
                     android:layout_width="match_parent"

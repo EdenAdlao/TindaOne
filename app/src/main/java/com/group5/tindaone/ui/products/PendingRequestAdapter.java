@@ -2,6 +2,7 @@
 package com.group5.tindaone.ui.products;
 
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -20,12 +21,16 @@ public class PendingRequestAdapter extends RecyclerView.Adapter<PendingRequestAd
     public interface Listener {
         void onApprove(PendingRequest request);
         void onDecline(PendingRequest request);
+        void onEdit(PendingRequest request);
+        void onRemove(PendingRequest request);
     }
 
     private final List<PendingRequest> items = new ArrayList<>();
+    private final boolean isAdmin;
     private final Listener listener;
 
-    public PendingRequestAdapter(Listener listener) {
+    public PendingRequestAdapter(boolean isAdmin, Listener listener) {
+        this.isAdmin = isAdmin;
         this.listener = listener;
     }
 
@@ -52,6 +57,16 @@ public class PendingRequestAdapter extends RecyclerView.Adapter<PendingRequestAd
                 ? req.getRequestedByName() : "Staff";
 
         b.tvRequestedBy.setText("Requested by: " + requester);
+
+        String status = req.getStatus() != null ? req.getStatus() : "pending";
+        b.tvStatus.setText(status.toUpperCase(Locale.getDefault()));
+        if ("approved".equals(status)) {
+            b.tvStatus.setTextColor(0xFF1F6F4A);
+        } else if ("declined".equals(status)) {
+            b.tvStatus.setTextColor(0xFFB3261E);
+        } else {
+            b.tvStatus.setTextColor(0xFF5F6B63);
+        }
 
         Map<String, Object> data = req.getProductData();
 
@@ -124,17 +139,28 @@ public class PendingRequestAdapter extends RecyclerView.Adapter<PendingRequestAd
             }
         }
 
-        b.btnApprove.setOnClickListener(v -> {
-            if (listener != null) {
-                listener.onApprove(req);
-            }
-        });
+        if (isAdmin) {
+            b.layoutAdminActions.setVisibility("pending".equals(status) ? View.VISIBLE : View.GONE);
+            b.layoutTinderaActions.setVisibility(View.GONE);
 
-        b.btnDecline.setOnClickListener(v -> {
-            if (listener != null) {
-                listener.onDecline(req);
-            }
-        });
+            b.btnApprove.setOnClickListener(v -> {
+                if (listener != null) listener.onApprove(req);
+            });
+            b.btnDecline.setOnClickListener(v -> {
+                if (listener != null) listener.onDecline(req);
+            });
+        } else {
+            b.layoutAdminActions.setVisibility(View.GONE);
+            boolean isPending = "pending".equals(status);
+            b.layoutTinderaActions.setVisibility(isPending ? View.VISIBLE : View.GONE);
+
+            b.btnTinderaEdit.setOnClickListener(v -> {
+                if (listener != null) listener.onEdit(req);
+            });
+            b.btnTinderaRemove.setOnClickListener(v -> {
+                if (listener != null) listener.onRemove(req);
+            });
+        }
     }
 
     @Override

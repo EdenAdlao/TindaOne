@@ -107,7 +107,7 @@ public class ScannerActivity extends AppCompatActivity {
         b.btnTorch.setOnClickListener(v -> toggleTorch());
         b.btnMinus1.setOnClickListener(v -> viewModel.adjustStock(-1));
         b.btnPlus1.setOnClickListener(v -> viewModel.adjustStock(1));
-        b.btnPlus10.setOnClickListener(v -> viewModel.adjustStock(10));
+        b.btnPlus10.setOnClickListener(v -> viewModel.adjustStock(5));
         b.btnScanAgain.setOnClickListener(v -> viewModel.scanAgain());
         b.btnPrimary.setOnClickListener(v -> {
             if (primaryAction != null) primaryAction.run();
@@ -237,7 +237,7 @@ public class ScannerActivity extends AppCompatActivity {
                 b.productGroup.setVisibility(View.VISIBLE);
                 b.tvName.setText(p.getName());
                 b.tvPrice.setText(String.format(Locale.US, "\u20B1%.2f", p.getPrice()));
-                b.tvStock.setText("Stock: " + p.getStock() + " " + p.getUnit());
+                b.tvStock.setText("Stock: " + p.getStock() + " units");
                 b.tvLowStock.setVisibility(p.getIsLowStock() ? View.VISIBLE : View.GONE);
                 b.btnScanAgain.setVisibility(View.VISIBLE);
                 break;

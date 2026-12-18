@@ -20,6 +20,7 @@ import com.group5.tindaone.databinding.FragmentMoreBinding;
 import com.group5.tindaone.ui.login.LoginActivity;
 import com.group5.tindaone.ui.logs.ActivityLogActivity;
 import com.group5.tindaone.ui.products.PendingRequestsActivity;
+import com.group5.tindaone.ui.users.ActivityLogsActivity;
 import com.group5.tindaone.ui.users.ManageUsersActivity;
 
 import java.util.ArrayList;
@@ -72,6 +73,7 @@ public class MoreFragment extends Fragment {
                 actions.add("Review pending requests");
                 actions.add("Activity log");
             } else {
+                actions.add("My product requests");
                 actions.add("My activity");
             }
 
@@ -97,7 +99,7 @@ public class MoreFragment extends Fragment {
                                     ManageUsersActivity.class
                             ));
 
-                        } else if ("Review pending requests".equals(action)) {
+                        } else if ("Review pending requests".equals(action) || "My product requests".equals(action)) {
 
                             startActivity(new Intent(
                                     requireContext(),

@@ -55,6 +55,10 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    public void navigateToTab(int menuId) {
+        b.bottomNav.setSelectedItemId(menuId);
+    }
+
     private void showScreen(int id) {
         Fragment fragment;
         if (id == R.id.nav_home) {

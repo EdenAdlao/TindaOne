@@ -82,9 +82,10 @@ public class ProductAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         TextView tvInitials = itemView.findViewById(R.id.tvInitials);
 
         tvName.setText(p.getName());
-        String amountStr = p.getAmount() > 0 ? (p.getAmount() == (int) p.getAmount() ? String.format(Locale.US, "%d", (int) p.getAmount()) : String.format(Locale.US, "%.1f", p.getAmount())) + " " + p.getUnit() : p.getUnit();
-        tvDetails.setText(String.format(Locale.US, "\u20B1%.2f \u00B7 %s \u00B7 %d stock",
-                p.getPrice(), amountStr, p.getStock()));
+        String amountStr = p.getAmount() > 0 ? (p.getAmount() == (int) p.getAmount() ? String.format(Locale.US, "%d", (int) p.getAmount()) : String.format(Locale.US, "%.1f", p.getAmount())) + " " + p.getUnit() : "";
+        String detailsText = String.format(Locale.US, "\u20B1%.2f%s \u00B7 %d stock",
+                p.getPrice(), amountStr.isEmpty() ? "" : " \u00B7 " + amountStr, p.getStock());
+        tvDetails.setText(detailsText);
 
         if (p.getIsLowStock()) {
             tvTag.setText("Low stock");

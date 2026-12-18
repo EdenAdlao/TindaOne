@@ -12,9 +12,11 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.group5.tindaone.R;
 import com.group5.tindaone.databinding.FragmentHomeBinding;
 import com.group5.tindaone.model.AppUser;
 import com.group5.tindaone.ui.products.PendingRequestsActivity;
+import com.group5.tindaone.ui.users.ManageUsersActivity;
 
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.group5.tindaone.R;
@@ -60,14 +62,35 @@ public class HomeFragment extends Fragment {
         b.tvGreeting.setText(admin ? "Admin dashboard" : "Hi, " + firstName);
         b.tvRole.setText(admin ? "Admin" : "Tindera");
         b.lblStatThird.setText(admin ? "Pending requests" : "My pending requests");
-        b.cardStatFourth.setVisibility(admin ? View.VISIBLE : View.GONE);
+        b.cardActiveTinderas.setVisibility(admin ? View.VISIBLE : View.GONE);
 
+        // 1. Products card -> Products tab
+        b.cardProducts.setOnClickListener(v -> {
+            if (requireActivity() instanceof MainActivity) {
+                ((MainActivity) requireActivity()).navigateToTab(R.id.nav_products);
+            }
+        });
+
+        // 2. Low stock card -> Restock tab
+        b.cardLowStock.setOnClickListener(v -> {
+            if (requireActivity() instanceof MainActivity) {
+                ((MainActivity) requireActivity()).navigateToTab(R.id.nav_restock);
+            }
+        });
+
+        // 3. Pending requests card -> Pending Requests screen
         b.cardStatThird.setOnClickListener(v -> {
             AppUser currentUser = main.getUser().getValue();
-            if (currentUser != null && currentUser.isAdmin()) {
+            if (currentUser != null) {
                 startActivity(new Intent(requireContext(), PendingRequestsActivity.class));
-            } else {
-                Toast.makeText(requireContext(), "Your requests are pending admin review.", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        // 4. Active Tinderas card -> Manage Users screen (Admin only)
+        b.cardActiveTinderas.setOnClickListener(v -> {
+            AppUser currentUser = main.getUser().getValue();
+            if (currentUser != null && currentUser.isAdmin()) {
+                startActivity(new Intent(requireContext(), ManageUsersActivity.class));
             }
         });
 

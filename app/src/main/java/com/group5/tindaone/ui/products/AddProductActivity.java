@@ -16,6 +16,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.print.PrintHelper;
 
+import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.group5.tindaone.data.AuthRepository;
 import com.group5.tindaone.databinding.ActivityAddProductBinding;
@@ -33,6 +34,9 @@ import com.group5.tindaone.R;
 import com.group5.tindaone.data.RepoCallback;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * One form for both roles.
@@ -98,8 +102,11 @@ public class AddProductActivity extends AppCompatActivity {
         });
         b.toggleBarcode.check(R.id.btnHasBarcode);
 
+        loadCategories();
+
         editBarcode = getIntent().getStringExtra(EXTRA_EDIT_BARCODE);
         if (editBarcode != null && !editBarcode.isEmpty()) {
+            b.etCategory.setText(""); // clear or keep
             b.etBarcode.setText(editBarcode);
             b.etBarcode.setEnabled(false);
             b.btnScanBarcode.setVisibility(View.GONE);
@@ -140,13 +147,48 @@ public class AddProductActivity extends AppCompatActivity {
         });
     }
 
+    private void loadCategories() {
+        List<String> categories = new ArrayList<>();
+        categories.add("Beverages");
+        categories.add("Noodles");
+        categories.add("Canned Goods");
+        categories.add("Snacks");
+        categories.add("Condiments");
+        categories.add("Personal Care");
+        categories.add("Household");
+        categories.add("Baking");
+        categories.add("Frozen");
+
+        FirebaseFirestore.getInstance().collection("products").get()
+                .addOnSuccessListener(snapshot -> {
+                    for (DocumentSnapshot doc : snapshot.getDocuments()) {
+                        Product p = doc.toObject(Product.class);
+                        if (p != null && p.getCategory() != null && !p.getCategory().trim().isEmpty()) {
+                            String cat = p.getCategory().trim();
+                            boolean found = false;
+                            for (String c : categories) {
+                                if (c.equalsIgnoreCase(cat)) {
+                                    found = true;
+                                    break;
+                                }
+                            }
+                            if (!found) categories.add(cat);
+                        }
+                    }
+                    Collections.sort(categories, String.CASE_INSENSITIVE_ORDER);
+                    android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(
+                            this, android.R.layout.simple_dropdown_item_1line, categories);
+                    b.etCategory.setAdapter(adapter);
+                });
+    }
+
     private void loadProductForEdit(String barcode) {
         FirebaseFirestore.getInstance().collection("products").document(barcode).get()
                 .addOnSuccessListener(snap -> {
                     Product p = snap.toObject(Product.class);
                     if (p != null) {
                         b.etName.setText(p.getName());
-                        b.etCategory.setText(p.getCategory());
+                        b.etCategory.setText(p.getCategory(), false);
                         if (p.getAmount() > 0) {
                             b.etAmount.setText(p.getAmount() == (int) p.getAmount() ? String.valueOf((int) p.getAmount()) : String.valueOf(p.getAmount()));
                         }
