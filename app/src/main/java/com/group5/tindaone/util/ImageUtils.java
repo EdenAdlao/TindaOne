@@ -18,7 +18,7 @@ import java.io.InputStream;
  */
 public final class ImageUtils {
 
-    public static final int THUMB_MAX_SIDE = 640;
+    public static final int THUMB_MAX_SIDE = 800;
     public static final int JPEG_QUALITY = 85;
 
     private ImageUtils() { }

@@ -24,6 +24,7 @@ import com.group5.tindaone.ui.logs.ActivityLogActivity;
 import com.group5.tindaone.ui.notifications.AppNotificationsActivity;
 import com.group5.tindaone.ui.products.PendingRequestsActivity;
 import com.group5.tindaone.ui.users.ManageUsersActivity;
+import com.group5.tindaone.util.NotificationCenter;
 
 import java.util.ArrayList;
 import java.util.List;
