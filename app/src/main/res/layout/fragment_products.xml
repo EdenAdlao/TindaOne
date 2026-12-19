@@ -19,19 +19,9 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <ImageButton
-                android:id="@+id/btnBack"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:contentDescription="Go back"
-                android:src="@drawable/ic_baseline_arrow_circle_left_24"
-                app:tint="?attr/colorPrimary" />
-
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:text="Products"
                 android:textSize="24sp"
@@ -190,7 +180,7 @@
             android:layout_marginTop="8dp"
             android:layout_weight="1"
             android:clipToPadding="false"
-            android:paddingBottom="48dp" />
+            android:paddingBottom="140dp" />
     </LinearLayout>
 
     <!-- Multi-Selection Bottom Actions Bar -->

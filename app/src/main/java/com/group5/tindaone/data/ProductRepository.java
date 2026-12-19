@@ -13,7 +13,6 @@ import com.google.firebase.firestore.SetOptions;
 import com.group5.tindaone.model.AppUser;
 import com.group5.tindaone.model.Product;
 
-
 import java.util.HashMap;
 import java.util.Map;
 
@@ -74,7 +73,7 @@ public class ProductRepository {
      * Adds delta (e.g. -1 or +10) to the stock using a transaction, so two operators
      * updating the same item at the same time cannot overwrite each other.
      * In the same transaction it also recalculates isLowStock, adds/removes the item
-     * from the replenishment list, and writes an activity log entry.
+     * from the replenishment list, and writes an activity log entry (skipping no-ops).
      * Only changes fields a Tindera is allowed to change (stock, isLowStock,
      * updatedAt, updatedBy), matching the Firestore security rules.
      * NOTE: Firestore transactions need an internet connection.
@@ -85,67 +84,78 @@ public class ProductRepository {
         DocumentReference logRef = db.collection("activityLogs").document();
 
         db.runTransaction(transaction -> {
-                    DocumentSnapshot snap = transaction.get(productRef);
-                    Product product = snap.toObject(Product.class);
-                    if (product == null) throw new IllegalStateException("Product not found");
+            DocumentSnapshot snap = transaction.get(productRef);
+            DocumentSnapshot replSnap = transaction.get(replenishmentRef);
+            Product product = snap.toObject(Product.class);
+            if (product == null) {
+                throw new IllegalStateException("Product not found");
+            }
 
-                    int oldStock = product.getStock();
-                    int newStock = Math.max(0, oldStock + delta);
-                    boolean wasLow = oldStock <= product.getLowStockThreshold();
-                    boolean isLow = newStock <= product.getLowStockThreshold();
+            int oldStock = product.getStock();
+            int newStock = Math.max(0, oldStock + delta);
+            boolean isLow = newStock <= product.getLowStockThreshold();
 
-                    Map<String, Object> productUpdate = new HashMap<>();
-                    productUpdate.put("stock", newStock);
-                    productUpdate.put("isLowStock", isLow);
-                    productUpdate.put("updatedAt", FieldValue.serverTimestamp());
-                    productUpdate.put("updatedBy", user.getUid());
-                    transaction.update(productRef, productUpdate);
+            Map<String, Object> productUpdate = new HashMap<>();
+            productUpdate.put("stock", newStock);
+            productUpdate.put("isLowStock", isLow);
+            productUpdate.put("updatedAt", FieldValue.serverTimestamp());
+            productUpdate.put("updatedBy", user.getUid());
+            transaction.update(productRef, productUpdate);
 
-                    if (isLow) {
-                        Map<String, Object> restock = new HashMap<>();
-                        restock.put("productName", product.getName());
-                        restock.put("currentStock", newStock);
-                        restock.put("lowStockThreshold", product.getLowStockThreshold());
-                        restock.put("suggestedQty", Math.max(product.getLowStockThreshold() * 2 - newStock, 1));
-                        restock.put("status", "pending");
-                        restock.put("addedAt", FieldValue.serverTimestamp());
-                        transaction.set(replenishmentRef, restock, SetOptions.merge());
-                    } else {
-                        transaction.delete(replenishmentRef);
-                    }
+            if (isLow) {
+                Map<String, Object> restock = new HashMap<>();
+                restock.put("productName", product.getName());
+                restock.put("currentStock", newStock);
+                restock.put("lowStockThreshold", product.getLowStockThreshold());
+                restock.put("suggestedQty",
+                        Math.max(product.getLowStockThreshold() * 2 - newStock, 1));
+                if (!replSnap.exists()) {
+                    restock.put("status", "pending");
+                    restock.put("addedAt", FieldValue.serverTimestamp());
+                }
+                transaction.set(replenishmentRef, restock, SetOptions.merge());
+            } else if (replSnap.exists()) {
+                transaction.delete(replenishmentRef);
+            }
 
-                    Map<String, Object> log = new HashMap<>();
-                    log.put("userId", user.getUid());
-                    log.put("userName", user.getName());
-                    log.put("action", "stock_update");
-                    log.put("barcode", barcode);
-                    log.put("productName", product.getName());
-                    log.put("field", "stock");
-                    log.put("oldValue", oldStock);
-                    log.put("newValue", newStock);
-                    log.put("timestamp", FieldValue.serverTimestamp());
-                    transaction.set(logRef, log);
+            // Skip logging and notifying if stock didn't change (no-op)
+            if (oldStock != newStock) {
+                Map<String, Object> log = new HashMap<>();
+                log.put("userId", user.getUid());
+                log.put("userName", user.getName());
+                log.put("action", "stock_update");
+                log.put("barcode", barcode);
+                log.put("productName", product.getName());
+                log.put("field", "stock");
+                log.put("oldValue", oldStock);
+                log.put("newValue", newStock);
+                log.put("timestamp", FieldValue.serverTimestamp());
+                transaction.set(logRef, log);
 
-                    // Alerts: out of stock and newly-low go to BOTH roles; "restocked" goes to the Tinderas
-                    if (newStock == 0 && oldStock > 0) {
-                        NotificationData.notifyBoth(transaction, "out_of_stock", "Out of Stock",
-                                "'" + product.getName() + "' is out of stock.",
-                                barcode, user.getUid());
-                    } else if (isLow && !wasLow) {
-                        NotificationData.notifyBoth(transaction, "low_stock", "Low Stock Warning",
-                                "'" + product.getName() + "' is running low (only " + newStock + " left).",
-                                barcode, user.getUid());
-                    } else if (delta > 0) {
-                        transaction.set(NotificationData.ref(NotificationData.TINDERA), NotificationData.make(
-                                "restocked", "Item Restocked",
-                                "'" + product.getName() + "' restocked. Current stock: " + newStock + ".",
-                                barcode, user.getUid()));
-                    }
+                NotificationData.post(transaction, user.isAdmin(), "stock_update", "Stock Updated",
+                        user.getName() + " updated stock for '" + product.getName() + "' to " + newStock, barcode, user.getUid());
+            }
 
-                    product.setStock(newStock);
-                    product.setIsLowStock(isLow);
-                    return product;
-                })
+            int threshold = product.getLowStockThreshold();
+            String name = product.getName();
+            if (oldStock != newStock) {
+                if (newStock == 0 && oldStock > 0) {
+                    NotificationData.notifyBoth(transaction, "out_of_stock", "Out of stock",
+                            name + " is out of stock.", barcode, user.getUid());
+                } else if (newStock > 0 && newStock <= threshold && oldStock > threshold) {
+                    NotificationData.notifyBoth(transaction, "running_low", "Running low",
+                            name + " is running low (" + newStock + " left).", barcode, user.getUid());
+                } else if (oldStock <= threshold && newStock > threshold) {
+                    transaction.set(NotificationData.ref(NotificationData.TINDERA), NotificationData.make(
+                            "restocked", "Item restocked",
+                            name + " is back to " + newStock + " in stock.", barcode, user.getUid()));
+                }
+            }
+
+            product.setStock(newStock);
+            product.setIsLowStock(isLow);
+            return product;
+        })
                 .addOnSuccessListener(callback::onSuccess)
                 .addOnFailureListener(callback::onError);
     }
