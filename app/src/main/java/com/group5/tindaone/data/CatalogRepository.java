@@ -3,6 +3,7 @@ package com.group5.tindaone.data;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.Transaction;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.group5.tindaone.model.AppUser;
@@ -11,6 +12,7 @@ import com.group5.tindaone.util.BarcodeUtils;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /** Creating products (Admin), generating in-store barcodes (Admin), and Tindera product requests. */
@@ -130,6 +132,11 @@ public class CatalogRepository {
         batch.set(requestRef, request);
         batch.set(logRef, log);
 
+        batch.set(NotificationData.ref(NotificationData.ADMIN), NotificationData.make(
+                "new_product_request", "New product request",
+                tindera.getName() + " requested to add " + product.getName() + ".",
+                product.getBarcode(), tindera.getUid()));
+
         batch.commit()
                 .addOnSuccessListener(v -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
@@ -150,6 +157,7 @@ public class CatalogRepository {
             String oldName = oldProduct != null ? oldProduct.getName() : "";
             int oldStock = oldProduct != null ? oldProduct.getStock() : product.getStock();
             boolean low = oldStock <= product.getLowStockThreshold();
+                    double oldPrice = oldProduct != null ? oldProduct.getPrice() : product.getPrice();
 
             Map<String, Object> data = new HashMap<>();
             data.put("name", product.getName());
@@ -177,6 +185,13 @@ public class CatalogRepository {
             log.put("newValue", product.getName());
             log.put("timestamp", FieldValue.serverTimestamp());
             transaction.set(logRef, log);
+                    if (Double.compare(oldPrice, product.getPrice()) != 0) {
+                        transaction.set(NotificationData.ref(NotificationData.TINDERA), NotificationData.make(
+                                "price_changed", "Price changed",
+                                product.getName() + ": " + NotificationData.peso(oldPrice)
+                                        + " \u2192 " + NotificationData.peso(product.getPrice()),
+                                barcode, admin.getUid()));
+                    }
             return null;
         })
                 .addOnSuccessListener(v -> callback.onSuccess(null))
@@ -290,6 +305,10 @@ public class CatalogRepository {
             log.put("newValue", "approved");
             log.put("timestamp", FieldValue.serverTimestamp());
             transaction.set(logRef, log);
+            transaction.set(NotificationData.ref(NotificationData.TINDERA), NotificationData.make(
+                    "product_approved", "New product added",
+                    productData.get("name") + " is now in the product list.",
+                    barcode, admin.getUid()));
             return null;
         })
                 .addOnSuccessListener(v -> callback.onSuccess(null))
@@ -344,6 +363,12 @@ public class CatalogRepository {
                     request.put("createdAt", FieldValue.serverTimestamp());
 
                     transaction.set(requestRef, request);
+                    transaction.set(NotificationData.ref(NotificationData.ADMIN), NotificationData.make(
+                            "price_change_request", "Price change request",
+                            tindera.getName() + " asked to change " + productSnap.getString("name")
+                                    + " from " + NotificationData.peso(currentPrice)
+                                    + " to " + NotificationData.peso(newPrice) + ".",
+                            barcode, tindera.getUid()));
                     return null;
                 }).addOnSuccessListener(v -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
@@ -522,6 +547,11 @@ public class CatalogRepository {
                     log.put("newValue", newPrice);
                     log.put("timestamp", FieldValue.serverTimestamp());
                     transaction.set(logRef, log);
+                    transaction.set(NotificationData.ref(NotificationData.TINDERA), NotificationData.make(
+                            "price_changed", "Price changed",
+                            (productName != null ? productName : barcode) + ": "
+                                    + NotificationData.peso(oldPrice) + " \u2192 " + NotificationData.peso(newPrice),
+                            barcode, admin.getUid()));
 
                     return null;
                 }).addOnSuccessListener(v -> callback.onSuccess(null))

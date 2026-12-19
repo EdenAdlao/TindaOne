@@ -123,6 +123,7 @@ public class ProductAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         View itemView = holder.itemView;
 
         TextView tvName = itemView.findViewById(R.id.tvName);
+        TextView tvPrice = itemView.findViewById(R.id.tvPrice);
         TextView tvDetails = itemView.findViewById(R.id.tvDetails);
         TextView tvTag = itemView.findViewById(R.id.tvTag);
         ImageView ivThumb = itemView.findViewById(R.id.ivThumb);
@@ -131,9 +132,8 @@ public class ProductAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
         tvName.setText(p.getName());
         String amountStr = p.getAmount() > 0 ? (p.getAmount() == (int) p.getAmount() ? String.format(Locale.US, "%d", (int) p.getAmount()) : String.format(Locale.US, "%.1f", p.getAmount())) + " " + p.getUnit() : "";
-        String detailsText = String.format(Locale.US, "\u20B1%.2f%s \u00B7 %d stock",
-                p.getPrice(), amountStr.isEmpty() ? "" : " \u00B7 " + amountStr, p.getStock());
-        tvDetails.setText(detailsText);
+        tvPrice.setText(String.format(Locale.US, "\u20B1%.2f", p.getPrice()));
+        tvDetails.setText((amountStr.isEmpty() ? "" : amountStr + " \u00B7 ") + p.getStock() + " in stock");
 
         if (p.getIsLowStock()) {
             tvTag.setText("");

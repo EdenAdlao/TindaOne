@@ -22,6 +22,8 @@ import com.group5.tindaone.ui.logs.ActivityLogActivity;
 import com.group5.tindaone.ui.products.PendingRequestsActivity;
 import com.group5.tindaone.ui.users.ActivityLogsActivity;
 import com.group5.tindaone.ui.users.ManageUsersActivity;
+import com.group5.tindaone.ui.notifications.NotificationsActivity;
+import com.group5.tindaone.util.NotificationCenter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,10 +71,12 @@ public class MoreFragment extends Fragment {
             List<String> actions = new ArrayList<>();
 
             if (user.isAdmin()) {
+                actions.add("Notifications");
                 actions.add("Manage Tinderas");
                 actions.add("Review pending requests");
                 actions.add("Activity log");
             } else {
+                actions.add("Notifications");
                 actions.add("My product requests");
                 actions.add("My activity");
             }
@@ -92,7 +96,9 @@ public class MoreFragment extends Fragment {
 
                         String action = actions.get(position);
 
-                        if ("Manage Tinderas".equals(action)) {
+                        if ("Notifications".equals(action)) {
+                            startActivity(new Intent(requireContext(), NotificationsActivity.class));
+                        } else if ("Manage Tinderas".equals(action)) {
 
                             startActivity(new Intent(
                                     requireContext(),
@@ -144,6 +150,7 @@ public class MoreFragment extends Fragment {
 
     private void performLogout() {
 
+        NotificationCenter.get().stop();
         new AuthRepository().signOut();
 
         Intent intent = new Intent(

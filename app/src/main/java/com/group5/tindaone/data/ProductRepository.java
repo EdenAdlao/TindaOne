@@ -131,6 +131,20 @@ public class ProductRepository {
             log.put("timestamp", FieldValue.serverTimestamp());
             transaction.set(logRef, log);
 
+                    int threshold = product.getLowStockThreshold();
+                    String name = product.getName();
+                    if (newStock == 0 && oldStock > 0) {
+                        NotificationData.notifyBoth(transaction, "out_of_stock", "Out of stock",
+                                name + " is out of stock.", barcode, user.getUid());
+                    } else if (newStock > 0 && newStock <= threshold && oldStock > threshold) {
+                        NotificationData.notifyBoth(transaction, "running_low", "Running low",
+                                name + " is running low (" + newStock + " left).", barcode, user.getUid());
+                    } else if (oldStock <= threshold && newStock > threshold) {
+                        transaction.set(NotificationData.ref(NotificationData.TINDERA), NotificationData.make(
+                                "restocked", "Item restocked",
+                                name + " is back to " + newStock + " in stock.", barcode, user.getUid()));
+                    }
+
             product.setStock(newStock);
             product.setIsLowStock(isLow);
             return product;
