@@ -21,7 +21,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import com.google.android.material.chip.Chip;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.SetOptions;
+import com.google.firebase.firestore.WriteBatch;
 import com.group5.tindaone.R;
 import com.group5.tindaone.data.CatalogRepository;
 import com.group5.tindaone.data.RepoCallback;
@@ -124,7 +124,10 @@ public class ProductListFragment extends Fragment {
             }
         });
 
-        b.btnCloseSelection.setOnClickListener(v -> adapter.setSelectionMode(false));
+        b.btnCloseSelection.setOnClickListener(v -> {
+            adapter.setSelectionMode(false);
+            updateSelectionUi();
+        });
 
         b.cbSelectAll.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (isChecked) {
@@ -140,28 +143,27 @@ public class ProductListFragment extends Fragment {
                 Toast.makeText(requireContext(), "No products selected", Toast.LENGTH_SHORT).show();
                 return;
             }
-            FirebaseFirestore db = FirebaseFirestore.getInstance();
-            for (String barcode : selected) {
-                Product prod = null;
-                for (Product p : all) {
-                    if (p.getBarcode().equals(barcode)) {
-                        prod = p;
-                        break;
-                    }
-                }
-                if (prod != null) {
-                    Map<String, Object> restock = new HashMap<>();
-                    restock.put("productName", prod.getName());
-                    restock.put("currentStock", prod.getStock());
-                    restock.put("lowStockThreshold", prod.getLowStockThreshold());
-                    restock.put("suggestedQty", Math.max(prod.getLowStockThreshold() * 2 - prod.getStock(), 1));
-                    restock.put("status", "pending");
-                    restock.put("addedAt", FieldValue.serverTimestamp());
-                    db.collection("replenishment").document(barcode).set(restock, SetOptions.merge());
-                }
+            AppUser user = main.getUser().getValue();
+            if (user == null) {
+                Toast.makeText(requireContext(), "User profile loading, please wait", Toast.LENGTH_SHORT).show();
+                return;
             }
-            Toast.makeText(requireContext(), "Added " + selected.size() + " items to restock list", Toast.LENGTH_SHORT).show();
-            adapter.setSelectionMode(false);
+            FirebaseFirestore db = FirebaseFirestore.getInstance();
+            WriteBatch batch = db.batch();
+            for (String barcode : selected) {
+                Map<String, Object> update = new HashMap<>();
+                update.put("isManuallyRestocked", true);
+                update.put("updatedBy", user.getUid());
+                update.put("updatedAt", FieldValue.serverTimestamp());
+                batch.update(db.collection("products").document(barcode), update);
+            }
+            batch.commit()
+                    .addOnSuccessListener(aVoid -> {
+                        Toast.makeText(requireContext(), "Added " + selected.size() + " items to Restock tab", Toast.LENGTH_SHORT).show();
+                        adapter.setSelectionMode(false);
+                        updateSelectionUi();
+                    })
+                    .addOnFailureListener(e -> Toast.makeText(requireContext(), "Failed: " + e.getMessage(), Toast.LENGTH_LONG).show());
         });
 
         b.btnRemoveSelected.setOnClickListener(v -> {
@@ -181,6 +183,7 @@ public class ProductListFragment extends Fragment {
                         }
                         Toast.makeText(requireContext(), "Selected products removed", Toast.LENGTH_SHORT).show();
                         adapter.setSelectionMode(false);
+                        updateSelectionUi();
                     })
                     .setNegativeButton("Cancel", null)
                     .show();
@@ -364,6 +367,8 @@ public class ProductListFragment extends Fragment {
         AlertDialog dialog = new AlertDialog.Builder(requireContext())
                 .setView(dialogBinding.getRoot())
                 .create();
+
+        dialogBinding.btnDialogClose.setOnClickListener(v -> dialog.dismiss());
 
         if (user != null && user.isAdmin()) {
             dialogBinding.layoutAdminActions.setVisibility(View.VISIBLE);
