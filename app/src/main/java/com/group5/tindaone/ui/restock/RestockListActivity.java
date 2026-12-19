@@ -37,7 +37,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * One restock list. Open: set quantities, tick items as bought locally, finish to update stock atomically.
+ * One restock list. Open: set quantities, always-visible item & category checkboxes for bulk stock updates, remove, finish.
  * Done: read-only archive view that can still be copied or saved as PDF.
  */
 public class RestockListActivity extends AppCompatActivity implements RestockItemAdapter.Listener {

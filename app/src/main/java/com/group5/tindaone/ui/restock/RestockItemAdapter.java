@@ -21,8 +21,8 @@ import java.util.Map;
 
 /**
  * Items inside one restock list, grouped by category.
- * Ticking a checkbox locally checks/unchecks the item.
- * Stock updates happen atomically when the list is finished.
+ * Category headers always show a checkbox to bulk-select all items in that category.
+ * Individual items show a checkbox to mark as bought/update stock.
  */
 public class RestockItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
@@ -40,25 +40,29 @@ public class RestockItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
     public static class Entry {
         private final boolean isHeader;
         private final String headerTitle;
+        private final String categoryName;
         private final RestockItem item;
 
-        public static Entry header(String title) { return new Entry(true, title, null); }
-        public static Entry item(RestockItem item) { return new Entry(false, null, item); }
+        public static Entry header(String title, String categoryName) { return new Entry(true, title, categoryName, null); }
+        public static Entry item(RestockItem item) { return new Entry(false, null, null, item); }
 
-        private Entry(boolean isHeader, String headerTitle, RestockItem item) {
+        private Entry(boolean isHeader, String headerTitle, String categoryName, RestockItem item) {
             this.isHeader = isHeader;
             this.headerTitle = headerTitle;
+            this.categoryName = categoryName;
             this.item = item;
         }
 
         public boolean isHeader() { return isHeader; }
         public String getHeaderTitle() { return headerTitle; }
+        public String getCategoryName() { return categoryName; }
         public RestockItem getItem() { return item; }
     }
 
     private final List<Entry> entries = new ArrayList<>();
-    private final Map<String, Integer> pendingQty = new HashMap<>();     // shown while a write is waiting
-    private final Map<String, Runnable> scheduled = new HashMap<>();     // debounced writes
+    private final Map<String, List<RestockItem>> groupedItems = new LinkedHashMap<>();
+    private final Map<String, Integer> pendingQty = new HashMap<>();
+    private final Map<String, Runnable> scheduled = new HashMap<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Listener listener;
     private boolean editable = true;
@@ -67,26 +71,54 @@ public class RestockItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
 
     public void setEditable(boolean editable) { this.editable = editable; }
 
+    public void selectAll(boolean bought) {
+        for (List<RestockItem> catItems : groupedItems.values()) {
+            for (RestockItem it : catItems) {
+                it.setBought(bought);
+                it.setBoughtQty(bought ? effectiveQty(it) : 0);
+            }
+        }
+        notifyDataSetChanged();
+        if (listener != null) listener.onItemTicked();
+    }
+
+    public void toggleCategorySelection(List<RestockItem> catItems) {
+        boolean allBought = true;
+        for (RestockItem it : catItems) {
+            if (!it.getBought()) {
+                allBought = false;
+                break;
+            }
+        }
+        boolean nextState = !allBought;
+        for (RestockItem it : catItems) {
+            it.setBought(nextState);
+            it.setBoughtQty(nextState ? effectiveQty(it) : 0);
+        }
+        notifyDataSetChanged();
+        if (listener != null) listener.onItemTicked();
+    }
+
     public void submit(List<RestockItem> list) {
         pendingQty.keySet().retainAll(scheduled.keySet());
 
-        Map<String, List<RestockItem>> grouped = new LinkedHashMap<>();
+        groupedItems.clear();
         for (RestockItem it : list) {
             String cat = it.getCategory() == null || it.getCategory().trim().isEmpty()
                     ? "Uncategorized" : it.getCategory().trim();
-            if (!grouped.containsKey(cat)) {
-                grouped.put(cat, new ArrayList<>());
+            if (!groupedItems.containsKey(cat)) {
+                groupedItems.put(cat, new ArrayList<>());
             }
-            List<RestockItem> groupList = grouped.get(cat);
-            if (groupList != null) {
-                groupList.add(it);
-            }
+            List<RestockItem> groupList = groupedItems.get(cat);
+            if (groupList != null) groupList.add(it);
         }
 
         entries.clear();
-        for (Map.Entry<String, List<RestockItem>> e : grouped.entrySet()) {
-            entries.add(Entry.header(e.getKey() + " (" + e.getValue().size() + ")"));
-            for (RestockItem it : e.getValue()) {
+        for (Map.Entry<String, List<RestockItem>> e : groupedItems.entrySet()) {
+            String catName = e.getKey();
+            List<RestockItem> items = e.getValue();
+            entries.add(Entry.header(catName + " (" + items.size() + ")", catName));
+            for (RestockItem it : items) {
                 entries.add(Entry.item(it));
             }
         }
@@ -143,7 +175,23 @@ public class RestockItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         Entry entry = entries.get(position);
         if (entry.isHeader()) {
-            ((HeaderVH) holder).b.tvHeader.setText(entry.getHeaderTitle());
+            HeaderVH vh = (HeaderVH) holder;
+            vh.b.tvHeader.setText(entry.getHeaderTitle());
+            List<RestockItem> catItems = groupedItems.get(entry.getCategoryName());
+            if (catItems != null && !catItems.isEmpty()) {
+                vh.b.cbCategory.setVisibility(View.VISIBLE);
+                boolean allBought = true;
+                for (RestockItem it : catItems) {
+                    if (!it.getBought()) {
+                        allBought = false;
+                        break;
+                    }
+                }
+                vh.b.cbCategory.setChecked(allBought);
+                vh.b.cbCategory.setOnClickListener(v -> toggleCategorySelection(catItems));
+            } else {
+                vh.b.cbCategory.setVisibility(View.GONE);
+            }
             return;
         }
 
@@ -168,7 +216,6 @@ public class RestockItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
             } else {
                 item.setBoughtQty(0);
             }
-            notifyItemChanged(position);
             if (listener != null) listener.onItemTicked();
         });
 

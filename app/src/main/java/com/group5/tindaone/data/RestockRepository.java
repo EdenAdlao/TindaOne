@@ -1,5 +1,7 @@
 package com.group5.tindaone.data;
 
+import android.util.Log;
+
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -33,6 +35,7 @@ import java.util.Map;
  */
 public class RestockRepository {
 
+    private static final String TAG = "RestockRepository";
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
 
     /** Default quantity to buy: restock up to double the alert level. */
@@ -125,13 +128,23 @@ public class RestockRepository {
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
     }
 
-    // ------------------------------------------------------ finish list with batch stock update
+    // ------------------------------------------------------ finish list with batch stock update (ALL READS FIRST)
 
     public void finishListWithStockUpdate(String listId, String listName, List<RestockItem> items, AppUser user, RepoCallback<Void> callback) {
         DocumentReference listRef = lists().document(listId);
         DocumentReference logRef = db.collection("activityLogs").document();
 
         db.runTransaction(transaction -> {
+            // 1. ALL READS FIRST (Firestore requirement: all reads before writes)
+            Map<String, DocumentSnapshot> productSnaps = new HashMap<>();
+            for (RestockItem item : items) {
+                if (item.getBought()) {
+                    DocumentReference prodRef = db.collection("products").document(item.getBarcode());
+                    productSnaps.put(item.getBarcode(), transaction.get(prodRef));
+                }
+            }
+
+            // 2. ALL WRITES AFTER
             int boughtCount = 0;
             for (RestockItem item : items) {
                 DocumentReference itemRef = listRef.collection("items").document(item.getBarcode());
@@ -146,15 +159,15 @@ public class RestockRepository {
 
                 if (isBought) {
                     boughtCount++;
-                    DocumentReference prodRef = db.collection("products").document(item.getBarcode());
-                    DocumentSnapshot prodSnap = transaction.get(prodRef);
-                    if (prodSnap.exists()) {
+                    DocumentSnapshot prodSnap = productSnaps.get(item.getBarcode());
+                    if (prodSnap != null && prodSnap.exists()) {
                         Product product = prodSnap.toObject(Product.class);
                         if (product != null) {
                             int oldStock = product.getStock();
                             int newStock = oldStock + qty;
                             boolean low = newStock <= product.getLowStockThreshold();
 
+                            DocumentReference prodRef = db.collection("products").document(item.getBarcode());
                             Map<String, Object> prodUpdate = new HashMap<>();
                             prodUpdate.put("stock", newStock);
                             prodUpdate.put("isLowStock", low);
@@ -174,6 +187,8 @@ public class RestockRepository {
             transaction.update(listRef, listUpdate);
 
             transaction.set(logRef, log(user, "list_finished", listName, "list", "open", "done"));
+            NotificationData.post(transaction, user.isAdmin(), "list_finished", "Restock List Finished",
+                    user.getName() + " finished restock list '" + listName + "'", null, user.getUid());
             return null;
         })
                 .addOnSuccessListener(v -> callback.onSuccess(null))
@@ -194,6 +209,8 @@ public class RestockRepository {
         WriteBatch batch = db.batch();
         batch.update(listRef, update);
         batch.set(logRef, log(user, "list_finished", listName, "list", "open", "done"));
+        NotificationData.post(batch, user.isAdmin(), "list_finished", "Restock List Finished",
+                user.getName() + " finished restock list '" + listName + "'", null, user.getUid());
         batch.commit()
                 .addOnSuccessListener(v -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
@@ -210,6 +227,8 @@ public class RestockRepository {
                     for (DocumentSnapshot d : snapshot.getDocuments()) batch.delete(d.getReference());
                     batch.delete(listRef);
                     batch.set(logRef, log(user, "list_deleted", listName, "list", null, null));
+                    NotificationData.post(batch, user.isAdmin(), "list_deleted", "Restock List Deleted",
+                            user.getName() + " deleted restock list '" + listName + "'", null, user.getUid());
                     batch.commit()
                             .addOnSuccessListener(v -> callback.onSuccess(null))
                             .addOnFailureListener(e -> callback.onError(friendly(e)));
@@ -234,17 +253,12 @@ public class RestockRepository {
     }
 
     private static String friendly(Exception e) {
+        Log.e(TAG, "Restock transaction failed", e);
         if (e instanceof IllegalStateException && e.getMessage() != null) return e.getMessage();
         if (e instanceof FirebaseFirestoreException) {
-            switch (((FirebaseFirestoreException) e).getCode()) {
-                case PERMISSION_DENIED:
-                    return "Not allowed. The list may be finished, or check your Firestore rules.";
-                case UNAVAILABLE:
-                    return "No internet connection. This action needs internet.";
-                default:
-                    break;
-            }
+            FirebaseFirestoreException fe = (FirebaseFirestoreException) e;
+            return "Firestore (" + fe.getCode() + "): " + fe.getMessage();
         }
-        return "Something went wrong. Please try again.";
+        return e.getMessage() != null ? e.getMessage() : "Something went wrong. Please try again.";
     }
 }
