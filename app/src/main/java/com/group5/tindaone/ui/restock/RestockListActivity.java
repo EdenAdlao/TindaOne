@@ -30,11 +30,11 @@ import com.group5.tindaone.model.RestockItem;
 import com.group5.tindaone.model.RestockList;
 
 import java.io.IOException;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
+import java.util.Set;
 
 /**
  * One restock list. Open: set quantities, always-visible item & category checkboxes for bulk stock updates, remove, finish.
@@ -116,11 +116,14 @@ public class RestockListActivity extends AppCompatActivity implements RestockIte
             }
             if (snap == null) return;
             List<RestockItem> next = new ArrayList<>();
+            Set<String> seenBarcodes = new HashSet<>();
             for (DocumentSnapshot doc : snap.getDocuments()) {
                 RestockItem it = doc.toObject(RestockItem.class);
                 if (it != null) {
                     if (it.getBarcode() == null || it.getBarcode().isEmpty()) it.setBarcode(doc.getId());
-                    next.add(it);
+                    if (seenBarcodes.add(it.getBarcode())) {
+                        next.add(it);
+                    }
                 }
             }
             Collections.sort(next, (x, y) -> x.getName().compareToIgnoreCase(y.getName()));
@@ -144,21 +147,11 @@ public class RestockListActivity extends AppCompatActivity implements RestockIte
         boolean open = !list.isDone();
 
         int bought = 0;
-        int unitsToBuy = 0;
         for (RestockItem it : items) {
             if (it.getBought()) bought++;
-            else unitsToBuy += it.getQtyToBuy();
         }
 
         b.tvTitle.setText(list.displayName());
-        if (open) {
-            b.tvSubtitle.setText(bought + " of " + items.size() + " bought \u00B7 " + unitsToBuy + " units still to buy");
-        } else {
-            String when = list.getCompletedAt() == null ? ""
-                    : " \u00B7 finished " + new SimpleDateFormat("MMM dd, h:mm a", Locale.getDefault())
-                    .format(list.getCompletedAt());
-            b.tvSubtitle.setText(bought + " of " + items.size() + " bought" + when);
-        }
 
         b.tvReadOnly.setVisibility(open ? View.GONE : View.VISIBLE);
         b.btnFinish.setVisibility(open ? View.VISIBLE : View.GONE);

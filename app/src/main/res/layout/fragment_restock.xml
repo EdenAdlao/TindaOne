@@ -17,19 +17,9 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <ImageButton
-                android:id="@+id/btnBack"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:contentDescription="Go back"
-                android:src="@drawable/ic_baseline_arrow_circle_left_24"
-                app:tint="?attr/colorPrimary" />
-
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:text="Restock"
                 android:textSize="24sp"
@@ -42,13 +32,6 @@
                 android:enabled="false"
                 android:text="Create list" />
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/tvSummary"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textSize="14sp" />
 
         <com.google.android.material.button.MaterialButtonToggleGroup
             android:id="@+id/toggleTabs"
@@ -115,46 +98,6 @@
             android:layout_marginTop="8dp"
             android:layout_weight="1"
             android:clipToPadding="false"
-            android:paddingBottom="120dp" />
-    </LinearLayout>
-
-    <!-- Multi-Selection Bottom Actions Bar for Open Lists -->
-    <LinearLayout
-        android:id="@+id/layoutSelectionActions"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:background="?attr/colorSurface"
-        android:elevation="8dp"
-        android:orientation="horizontal"
-        android:padding="16dp"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/tvSelectedCount"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:layout_weight="1"
-            android:text="0 selected"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <Button
-            android:id="@+id/btnCancelSelection"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
-            android:text="Cancel" />
-
-        <Button
-            android:id="@+id/btnDeleteSelected"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Delete"
-            android:textColor="#B3261E"
-            app:strokeColor="#B3261E" />
+            android:paddingBottom="140dp" />
     </LinearLayout>
 </FrameLayout>

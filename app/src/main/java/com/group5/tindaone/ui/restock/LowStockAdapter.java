@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Low-stock and manually restocked products grouped as "Out of stock" / "Running low" / "Stocked", with multi-select checkboxes. */
+/** Low-stock and manually restocked products grouped with section checkboxes for group-selecting. */
 public class LowStockAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     public interface Listener {
@@ -28,12 +28,12 @@ public class LowStockAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
     private static final int TYPE_HEADER = 0;
     private static final int TYPE_ITEM = 1;
-    private static final int COLOR_OUT = 0xFFB3261E;
-    private static final int COLOR_LOW = 0xFFB26A00;
-    private static final int COLOR_STOCKED = 0xFF1F6F4A;
 
     private final List<Object> rows = new ArrayList<>();      // String header or Product
     private final List<Product> products = new ArrayList<>();
+    private final List<Product> outList = new ArrayList<>();
+    private final List<Product> runningList = new ArrayList<>();
+    private final List<Product> stockedList = new ArrayList<>();
     private final Set<String> selected = new HashSet<>();
     private final Map<String, String> inOpenList = new HashMap<>();
     private final Listener listener;
@@ -50,32 +50,32 @@ public class LowStockAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         products.clear();
         products.addAll(list);
 
-        List<Product> out = new ArrayList<>();
-        List<Product> running = new ArrayList<>();
-        List<Product> stocked = new ArrayList<>();
+        outList.clear();
+        runningList.clear();
+        stockedList.clear();
         Set<String> present = new HashSet<>();
         for (Product p : list) {
             present.add(p.getBarcode());
             if (p.getStock() <= 0) {
-                out.add(p);
+                outList.add(p);
             } else if (p.getStock() <= p.getLowStockThreshold()) {
-                running.add(p);
+                runningList.add(p);
             } else {
-                stocked.add(p);
+                stockedList.add(p);
             }
         }
         rows.clear();
-        if (!out.isEmpty()) {
-            rows.add("Out of stock (" + out.size() + ")");
-            rows.addAll(out);
+        if (!outList.isEmpty()) {
+            rows.add("Out of stock (" + outList.size() + ")");
+            rows.addAll(outList);
         }
-        if (!running.isEmpty()) {
-            rows.add("Running low (" + running.size() + ")");
-            rows.addAll(running);
+        if (!runningList.isEmpty()) {
+            rows.add("Running low (" + runningList.size() + ")");
+            rows.addAll(runningList);
         }
-        if (!stocked.isEmpty()) {
-            rows.add("Stocked (" + stocked.size() + ")");
-            rows.addAll(stocked);
+        if (!stockedList.isEmpty()) {
+            rows.add("Stocked (" + stockedList.size() + ")");
+            rows.addAll(stockedList);
         }
         selected.retainAll(present);   // keep ticks that are still valid
         notifyDataSetChanged();
@@ -127,32 +127,51 @@ public class LowStockAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         if (holder instanceof HeaderVH) {
-            ((HeaderVH) holder).b.tvHeader.setText((String) rows.get(position));
+            HeaderVH vh = (HeaderVH) holder;
+            String headerTitle = (String) rows.get(position);
+            vh.b.tvHeader.setText(headerTitle);
+
+            List<Product> targetList = null;
+            if (headerTitle.startsWith("Out of stock")) targetList = outList;
+            else if (headerTitle.startsWith("Running low")) targetList = runningList;
+            else if (headerTitle.startsWith("Stocked")) targetList = stockedList;
+
+            if (targetList != null && !targetList.isEmpty()) {
+                vh.b.cbCategory.setVisibility(View.VISIBLE);
+                boolean allSelected = true;
+                for (Product p : targetList) {
+                    if (!selected.contains(p.getBarcode())) {
+                        allSelected = false;
+                        break;
+                    }
+                }
+                boolean finalAllSelected = allSelected;
+                vh.b.cbCategory.setChecked(finalAllSelected);
+                List<Product> finalTargetList = targetList;
+                vh.b.cbCategory.setOnClickListener(v -> {
+                    if (finalAllSelected) {
+                        for (Product p : finalTargetList) selected.remove(p.getBarcode());
+                    } else {
+                        for (Product p : finalTargetList) selected.add(p.getBarcode());
+                    }
+                    notifyDataSetChanged();
+                    notifyListener();
+                });
+            } else {
+                vh.b.cbCategory.setVisibility(View.GONE);
+            }
             return;
         }
+
         ItemVH vh = (ItemVH) holder;
         ItemLowStockBinding b = vh.b;
         Product p = (Product) rows.get(position);
-
-        int color;
-        if (p.getStock() <= 0) {
-            color = COLOR_OUT;
-        } else if (p.getStock() <= p.getLowStockThreshold()) {
-            color = COLOR_LOW;
-        } else {
-            color = COLOR_STOCKED;
-        }
 
         String category = p.getCategory() == null || p.getCategory().trim().isEmpty()
                 ? "" : " \u00B7 " + p.getCategory().trim();
 
         b.tvName.setText(p.getName());
         b.tvDetails.setText("Stock " + p.getStock() + " \u00B7 alert at " + p.getLowStockThreshold() + category);
-
-        int max = Math.max(p.getLowStockThreshold() * 2, 2);
-        b.stockBar.setMax(max);
-        b.stockBar.setIndicatorColor(color);
-        b.stockBar.setProgressCompat(Math.min(Math.max(p.getStock(), 0), max), false);
 
         b.tvSuggest.setText("Suggested buy: " + RestockRepository.suggestedQty(p));
 

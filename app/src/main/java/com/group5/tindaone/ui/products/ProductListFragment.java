@@ -85,12 +85,6 @@ public class ProductListFragment extends Fragment {
         b.recycler.setLayoutManager(new LinearLayoutManager(requireContext()));
         b.recycler.setAdapter(adapter);
 
-        b.btnBack.setOnClickListener(v -> {
-            if (requireActivity() instanceof MainActivity) {
-                ((MainActivity) requireActivity()).selectTab(R.id.nav_home);
-            }
-        });
-
         ProductListViewModel viewModel = new ViewModelProvider(this).get(ProductListViewModel.class);
         viewModel.getProducts().observe(getViewLifecycleOwner(), list -> {
             all = list;
