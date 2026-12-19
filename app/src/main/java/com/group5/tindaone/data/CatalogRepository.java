@@ -3,6 +3,7 @@ package com.group5.tindaone.data;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.Transaction;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.group5.tindaone.model.AppUser;
@@ -12,6 +13,7 @@ import com.group5.tindaone.util.BarcodeUtils;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /** Creating products (Admin), generating in-store barcodes (Admin), and Tindera product requests. */
@@ -131,6 +133,7 @@ public class CatalogRepository {
         batch.set(requestRef, request);
         batch.set(logRef, log);
 
+
         batch.commit()
                 .addOnSuccessListener(v -> {
                     AppNotificationHelper.notifyNewProductRequest(product.getName(), tindera.getName());
@@ -176,6 +179,7 @@ public class CatalogRepository {
             String oldName = oldProduct != null ? oldProduct.getName() : "";
             int oldStock = oldProduct != null ? oldProduct.getStock() : product.getStock();
             boolean low = oldStock <= product.getLowStockThreshold();
+                    double oldPrice = oldProduct != null ? oldProduct.getPrice() : product.getPrice();
 
             Map<String, Object> data = new HashMap<>();
             data.put("name", product.getName());

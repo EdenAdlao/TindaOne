@@ -8,6 +8,17 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.ContextCompat;
+
+import com.google.android.material.badge.BadgeDrawable;
+import com.group5.tindaone.util.NotificationCenter;
+
 import com.group5.tindaone.R;
 import com.group5.tindaone.data.AuthRepository;
 import com.group5.tindaone.databinding.ActivityMainBinding;
@@ -42,6 +53,28 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        // start listening for alerts once the profile (role) is known
+        viewModel.getUser().observe(this, user -> {
+            if (user != null) NotificationCenter.get().start(getApplicationContext(), user);
+        });
+
+        // red number on the More tab = unread alerts
+        NotificationCenter.get().getUnread().observe(this, count -> {
+            if (count != null && count > 0) {
+                BadgeDrawable badge = b.bottomNav.getOrCreateBadge(R.id.nav_more);
+                badge.setVisible(true);
+                badge.setNumber(count);
+            } else {
+                b.bottomNav.removeBadge(R.id.nav_more);
+            }
+        });
+
+        if (Build.VERSION.SDK_INT >= 33
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            askNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
+        };
+
         b.fabScan.setOnClickListener(v ->
                 startActivity(new Intent(this, ScannerActivity.class)));
 
@@ -54,6 +87,9 @@ public class MainActivity extends AppCompatActivity {
             b.bottomNav.setSelectedItemId(R.id.nav_home);
         }
     }
+
+    private final ActivityResultLauncher<String> askNotificationPermission =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> { });
 
     public void navigateToTab(int menuId) {
         b.bottomNav.setSelectedItemId(menuId);

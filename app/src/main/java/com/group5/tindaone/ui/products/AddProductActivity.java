@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -14,6 +15,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 import androidx.print.PrintHelper;
 
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -33,6 +35,7 @@ import com.group5.tindaone.model.Product;
 import com.group5.tindaone.R;
 import com.group5.tindaone.data.RepoCallback;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -58,6 +61,7 @@ public class AddProductActivity extends AppCompatActivity {
     private String photoBase64;       // optional thumbnail
     private boolean saving = false;
     private String editBarcode;
+    private Uri photoUri;             // where the camera saves the full-size photo
 
     // Launchers are declared in this order because cameraPermission uses takePhoto.
     private final ActivityResultLauncher<String> pickImage = registerForActivityResult(
@@ -70,14 +74,19 @@ public class AddProductActivity extends AppCompatActivity {
                 }
             });
 
-    private final ActivityResultLauncher<Void> takePhoto = registerForActivityResult(
-            new ActivityResultContracts.TakePicturePreview(), bitmap -> {
-                if (bitmap != null) setPhoto(bitmap);
+    private final ActivityResultLauncher<Uri> takePhoto = registerForActivityResult(
+            new ActivityResultContracts.TakePicture(), saved -> {
+                if (!saved || photoUri == null) return;
+                try {
+                    setPhoto(ImageUtils.decodeScaled(getContentResolver(), photoUri, ImageUtils.THUMB_MAX_SIDE));
+                } catch (IOException | RuntimeException e) {
+                    Toast.makeText(this, "Could not read the photo.", Toast.LENGTH_LONG).show();
+                }
             });
 
     private final ActivityResultLauncher<String> cameraPermission = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(), granted -> {
-                if (granted) takePhoto.launch(null);
+                if (granted) launchCamera();
                 else Toast.makeText(this, "Camera permission is needed to take a photo.", Toast.LENGTH_LONG).show();
             });
 
@@ -327,9 +336,22 @@ public class AddProductActivity extends AppCompatActivity {
     private void onTakePhoto() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
                 == PackageManager.PERMISSION_GRANTED) {
-            takePhoto.launch(null);
+            launchCamera();
         } else {
             cameraPermission.launch(Manifest.permission.CAMERA);
+        }
+    }
+
+    /** Opens the camera and saves the FULL-size photo (not the tiny preview) to a temp file. */
+    private void launchCamera() {
+        try {
+            File dir = new File(getCacheDir(), "photos");
+            if (!dir.exists() && !dir.mkdirs()) throw new IOException("Cannot create folder");
+            File file = new File(dir, "product_" + System.currentTimeMillis() + ".jpg");
+            photoUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", file);
+            takePhoto.launch(photoUri);
+        } catch (IOException | RuntimeException e) {
+            Toast.makeText(this, "Could not open the camera.", Toast.LENGTH_LONG).show();
         }
     }
 
