@@ -135,62 +135,88 @@ public class RestockRepository {
         DocumentReference logRef = db.collection("activityLogs").document();
 
         db.runTransaction(transaction -> {
-            // 1. ALL READS FIRST (Firestore requirement: all reads before writes)
-            Map<String, DocumentSnapshot> productSnaps = new HashMap<>();
-            for (RestockItem item : items) {
-                if (item.getBought()) {
-                    DocumentReference prodRef = db.collection("products").document(item.getBarcode());
-                    productSnaps.put(item.getBarcode(), transaction.get(prodRef));
-                }
-            }
+                    // 1. ALL READS FIRST (Firestore requirement: all reads before writes)
+                    Map<String, DocumentSnapshot> productSnaps = new HashMap<>();
+                    for (RestockItem item : items) {
+                        DocumentReference prodRef = db.collection("products").document(item.getBarcode());
+                        productSnaps.put(item.getBarcode(), transaction.get(prodRef));
+                    }
 
-            // 2. ALL WRITES AFTER
-            int boughtCount = 0;
-            for (RestockItem item : items) {
-                DocumentReference itemRef = listRef.collection("items").document(item.getBarcode());
-                int qty = item.getQtyToBuy();
-                boolean isBought = item.getBought();
+                    // 2. ALL WRITES AFTER
+                    int boughtCount = 0;
+                    for (RestockItem item : items) {
+                        DocumentReference itemRef = listRef.collection("items").document(item.getBarcode());
+                        DocumentReference prodRef = db.collection("products").document(item.getBarcode());
+                        int qty = item.getQtyToBuy();
+                        boolean isBought = item.getBought();
 
-                Map<String, Object> itemUpdate = new HashMap<>();
-                itemUpdate.put("bought", isBought);
-                itemUpdate.put("boughtQty", isBought ? qty : 0);
-                itemUpdate.put("qtyToBuy", qty);
-                transaction.set(itemRef, itemUpdate, SetOptions.merge());
+                        Map<String, Object> itemUpdate = new HashMap<>();
+                        itemUpdate.put("bought", isBought);
+                        itemUpdate.put("boughtQty", isBought ? qty : 0);
+                        itemUpdate.put("qtyToBuy", qty);
+                        transaction.set(itemRef, itemUpdate, SetOptions.merge());
 
-                if (isBought) {
-                    boughtCount++;
-                    DocumentSnapshot prodSnap = productSnaps.get(item.getBarcode());
-                    if (prodSnap != null && prodSnap.exists()) {
-                        Product product = prodSnap.toObject(Product.class);
-                        if (product != null) {
+                        if (isBought) boughtCount++;
+
+                        DocumentSnapshot prodSnap = productSnaps.get(item.getBarcode());
+                        Product product = (prodSnap != null && prodSnap.exists())
+                                ? prodSnap.toObject(Product.class) : null;
+                        if (product == null) continue;
+
+                        if (isBought) {
                             int oldStock = product.getStock();
                             int newStock = oldStock + qty;
-                            boolean low = newStock <= product.getLowStockThreshold();
 
-                            DocumentReference prodRef = db.collection("products").document(item.getBarcode());
                             Map<String, Object> prodUpdate = new HashMap<>();
                             prodUpdate.put("stock", newStock);
-                            prodUpdate.put("isLowStock", low);
+                            prodUpdate.put("isLowStock", newStock <= product.getLowStockThreshold());
+                            prodUpdate.put("isManuallyRestocked", false);   // the item leaves the Low stock tab
+                            prodUpdate.put("updatedAt", FieldValue.serverTimestamp());
+                            prodUpdate.put("updatedBy", user.getUid());
+                            transaction.update(prodRef, prodUpdate);
+
+                            // every stock change is logged
+                            Map<String, Object> stockLog = log(user, "stock_update", product.getName(),
+                                    "stock", oldStock, newStock);
+                            stockLog.put("barcode", item.getBarcode());
+                            transaction.set(db.collection("activityLogs").document(), stockLog);
+                        } else if (product.getIsManuallyRestocked()) {
+                            Map<String, Object> prodUpdate = new HashMap<>();
+                            prodUpdate.put("isManuallyRestocked", false);
                             prodUpdate.put("updatedAt", FieldValue.serverTimestamp());
                             prodUpdate.put("updatedBy", user.getUid());
                             transaction.update(prodRef, prodUpdate);
                         }
                     }
-                }
-            }
 
-            Map<String, Object> listUpdate = new HashMap<>();
-            listUpdate.put("status", "done");
-            listUpdate.put("boughtCount", boughtCount);
-            listUpdate.put("completedAt", FieldValue.serverTimestamp());
-            listUpdate.put("finishedBy", user.getUid());
-            transaction.update(listRef, listUpdate);
+                    Map<String, Object> listUpdate = new HashMap<>();
+                    listUpdate.put("status", "done");
+                    listUpdate.put("boughtCount", boughtCount);
+                    listUpdate.put("completedAt", FieldValue.serverTimestamp());
+                    listUpdate.put("finishedBy", user.getUid());
+                    transaction.update(listRef, listUpdate);
 
-            transaction.set(logRef, log(user, "list_finished", listName, "list", "open", "done"));
-            NotificationData.post(transaction, user.isAdmin(), "list_finished", "Restock List Finished",
-                    user.getName() + " finished restock list '" + listName + "'", null, user.getUid());
-            return null;
-        })
+                    transaction.set(logRef, log(user, "list_finished", listName, "list", "open", "done"));
+
+                    if (boughtCount > 0) {
+                        // Tinderas are told what was restocked
+                        transaction.set(NotificationData.ref(NotificationData.TINDERA), NotificationData.make(
+                                "restocked", "Items Restocked",
+                                user.getName() + " restocked " + boughtCount
+                                        + (boughtCount == 1 ? " item" : " items")
+                                        + " from '" + listName + "'.",
+                                null, user.getUid()));
+                        // and the Admin is told when a Tindera finished the list
+                        if (!user.isAdmin()) {
+                            NotificationData.post(transaction, false, "list_finished", "Restock List Finished",
+                                    user.getName() + " finished restock list '" + listName + "'", null, user.getUid());
+                        }
+                    } else {
+                        NotificationData.post(transaction, user.isAdmin(), "list_finished", "Restock List Finished",
+                                user.getName() + " finished restock list '" + listName + "'", null, user.getUid());
+                    }
+                    return null;
+                })
                 .addOnSuccessListener(v -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
     }

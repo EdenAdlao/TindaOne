@@ -34,6 +34,7 @@ public class MoreFragment extends Fragment {
     private static final String ACTION_REVIEW_REQUESTS = "Review pending requests";
     private static final String ACTION_MY_REQUESTS = "My product requests";
     private static final String ACTION_ACTIVITY_LOGS = "Activity Logs";
+    private static final String ACTION_MY_ACTIVITY = "My activity";
 
     private FragmentMoreBinding b;
 
@@ -66,7 +67,7 @@ public class MoreFragment extends Fragment {
             } else {
                 actions.add(ACTION_MY_REQUESTS);
             }
-            actions.add(ACTION_ACTIVITY_LOGS);
+            actions.add(user.isAdmin() ? ACTION_ACTIVITY_LOGS : ACTION_MY_ACTIVITY);
 
             ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
                     R.layout.item_more_action, R.id.tvActionTitle, actions);
@@ -98,6 +99,7 @@ public class MoreFragment extends Fragment {
                 target = PendingRequestsActivity.class;
                 break;
             case ACTION_ACTIVITY_LOGS:
+            case ACTION_MY_ACTIVITY:
                 target = ActivityLogsActivity.class;
                 break;
         }
