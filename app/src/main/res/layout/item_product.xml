@@ -9,7 +9,7 @@
     app:cardCornerRadius="16dp"
     app:cardElevation="2dp"
     app:strokeColor="#1F6F4A"
-    app:strokeWidth="2dp">
+    app:strokeWidth="1dp">
 
     <LinearLayout
         android:layout_width="match_parent"

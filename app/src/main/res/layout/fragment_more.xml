@@ -29,7 +29,9 @@
             app:cardBackgroundColor="?attr/colorPrimaryContainer"
             app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
-            app:strokeWidth="0dp">
+            app:strokeWidth="2dp"
+            app:strokeColor="#083A0E"
+            android:background="@color/white">
 
             <LinearLayout
                 android:layout_width="match_parent"
