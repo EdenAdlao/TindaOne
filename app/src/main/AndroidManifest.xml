@@ -6,6 +6,7 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="true" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".TindaOneApp"
@@ -57,7 +58,7 @@
         <activity android:name=".ui.users.ManageUsersActivity" android:exported="false" />
         <activity android:name=".ui.users.AddTinderaActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
-
+        <activity android:name=".ui.notifications.AppNotificationsActivity" android:exported="false" />
     </application>
 
 </manifest>

@@ -7,6 +7,7 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.group5.tindaone.model.AppUser;
 import com.group5.tindaone.model.Product;
+import com.group5.tindaone.util.AppNotificationHelper;
 import com.group5.tindaone.util.BarcodeUtils;
 
 import java.util.ArrayList;
@@ -131,7 +132,32 @@ public class CatalogRepository {
         batch.set(logRef, log);
 
         batch.commit()
-                .addOnSuccessListener(v -> callback.onSuccess(null))
+                .addOnSuccessListener(v -> {
+                    AppNotificationHelper.notifyNewProductRequest(product.getName(), tindera.getName());
+                    callback.onSuccess(null);
+                })
+                .addOnFailureListener(e -> callback.onError(friendly(e)));
+    }
+
+    /** Tindera: submits a price change request. */
+    public void submitPriceChangeRequest(String barcode, double newPrice, AppUser tindera, RepoCallback<Void> callback) {
+        Map<String, Object> productData = new HashMap<>();
+        productData.put("barcode", barcode);
+        productData.put("price", newPrice);
+
+        Map<String, Object> request = new HashMap<>();
+        request.put("type", "price_change");
+        request.put("requestedBy", tindera.getUid());
+        request.put("requestedByName", tindera.getName());
+        request.put("productData", productData);
+        request.put("status", "pending");
+        request.put("createdAt", FieldValue.serverTimestamp());
+
+        db.collection("requests").document().set(request)
+                .addOnSuccessListener(v -> {
+                    AppNotificationHelper.notifyNewProductRequest("Price Update", tindera.getName());
+                    callback.onSuccess(null);
+                })
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
     }
 
@@ -179,7 +205,10 @@ public class CatalogRepository {
             transaction.set(logRef, log);
             return null;
         })
-                .addOnSuccessListener(v -> callback.onSuccess(null))
+                .addOnSuccessListener(v -> {
+                    AppNotificationHelper.notifyPriceChanged(product.getName());
+                    callback.onSuccess(null);
+                })
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
     }
 
@@ -237,6 +266,55 @@ public class CatalogRepository {
         }
     }
 
+    public void approvePriceChangeRequest(String requestId, AppUser admin, RepoCallback<Void> callback) {
+        DocumentReference requestRef = db.collection("requests").document(requestId);
+        requestRef.get().addOnSuccessListener(snap -> {
+            if (!snap.exists()) {
+                callback.onError("Request not found.");
+                return;
+            }
+            Map<String, Object> pd = (Map<String, Object>) snap.get("productData");
+            if (pd == null) {
+                callback.onError("Invalid request data.");
+                return;
+            }
+            String barcode = (String) pd.get("barcode");
+            double newPrice = pd.get("price") instanceof Number ? ((Number) pd.get("price")).doubleValue() : 0.0;
+
+            db.collection("products").document(barcode)
+                    .update("price", newPrice, "updatedAt", FieldValue.serverTimestamp(), "updatedBy", admin.getUid())
+                    .addOnSuccessListener(v -> {
+                        requestRef.update("status", "approved", "reviewedBy", admin.getUid(), "reviewedAt", FieldValue.serverTimestamp())
+                                .addOnSuccessListener(v2 -> {
+                                    AppNotificationHelper.notifyPriceChanged("Product");
+                                    callback.onSuccess(null);
+                                })
+                                .addOnFailureListener(e -> callback.onError(friendly(e)));
+                    })
+                    .addOnFailureListener(e -> callback.onError(friendly(e)));
+        }).addOnFailureListener(e -> callback.onError(friendly(e)));
+    }
+
+    public void declineRequest(String requestId, AppUser admin, RepoCallback<Void> callback) {
+        db.collection("requests").document(requestId)
+                .update("status", "declined", "reviewedBy", admin.getUid(), "reviewedAt", FieldValue.serverTimestamp())
+                .addOnSuccessListener(v -> callback.onSuccess(null))
+                .addOnFailureListener(e -> callback.onError(friendly(e)));
+    }
+
+    public void updateRequest(String requestId, Map<String, Object> productData, RepoCallback<Void> callback) {
+        db.collection("requests").document(requestId)
+                .update("productData", productData)
+                .addOnSuccessListener(v -> callback.onSuccess(null))
+                .addOnFailureListener(e -> callback.onError(friendly(e)));
+    }
+
+    public void removeRequest(String requestId, RepoCallback<Void> callback) {
+        db.collection("requests").document(requestId).delete()
+                .addOnSuccessListener(v -> callback.onSuccess(null))
+                .addOnFailureListener(e -> callback.onError(friendly(e)));
+    }
+
     private void executeApprove(String requestId, Map<String, Object> productData, AppUser admin, RepoCallback<Void> callback) {
         String barcode = (String) productData.get("barcode");
         DocumentReference productRef = db.collection("products").document(barcode);
@@ -292,298 +370,11 @@ public class CatalogRepository {
             transaction.set(logRef, log);
             return null;
         })
-                .addOnSuccessListener(v -> callback.onSuccess(null))
-                .addOnFailureListener(e -> callback.onError(friendly(e)));
-    }
-
-
-    /** Tindera: submits a request to change an existing product's price. */
-    public void submitPriceChangeRequest(
-            String barcode,
-            double newPrice,
-            AppUser tindera,
-            RepoCallback<Void> callback
-    ) {
-        if (barcode == null || barcode.trim().isEmpty() || newPrice < 0) {
-            callback.onError("Invalid product or price.");
-            return;
-        }
-
-        DocumentReference productRef = db.collection("products").document(barcode);
-        DocumentReference requestRef = db.collection("requests").document();
-
-        db.runTransaction(transaction -> {
-                    DocumentSnapshot productSnap = transaction.get(productRef);
-
-                    if (!productSnap.exists()) {
-                        throw new IllegalStateException("Product does not exist.");
-                    }
-
-                    Number currentPriceValue = (Number) productSnap.get("price");
-                    double currentPrice = currentPriceValue != null
-                            ? currentPriceValue.doubleValue() : 0.0;
-
-                    if (currentPrice == newPrice) {
-                        throw new IllegalStateException("The new price is the same as the current price.");
-                    }
-
-                    Map<String, Object> productData = new HashMap<>();
-                    productData.put("barcode", barcode);
-                    productData.put("productName", productSnap.getString("name"));
-                    productData.put("currentPrice", currentPrice);
-                    productData.put("newPrice", newPrice);
-
-                    Map<String, Object> request = new HashMap<>();
-                    request.put("type", "price_change");
-                    request.put("requestedBy", tindera.getUid());
-                    request.put("requestedByName", tindera.getName());
-                    request.put("productData", productData);
-                    request.put("status", "pending");
-                    request.put("reviewedBy", null);
-                    request.put("reviewedAt", null);
-                    request.put("createdAt", FieldValue.serverTimestamp());
-
-                    transaction.set(requestRef, request);
-                    return null;
-                }).addOnSuccessListener(v -> callback.onSuccess(null))
-                .addOnFailureListener(e -> callback.onError(friendly(e)));
-    }
-
-    /** Tindera: edits their own pending price-change request. */
-    public void updatePendingPriceChangeRequest(
-            String requestId,
-            double newPrice,
-            AppUser tindera,
-            RepoCallback<Void> callback
-    ) {
-        DocumentReference requestRef = db.collection("requests").document(requestId);
-
-        db.runTransaction(transaction -> {
-                    DocumentSnapshot requestSnap = transaction.get(requestRef);
-
-                    if (!requestSnap.exists()) {
-                        throw new IllegalStateException("Request not found.");
-                    }
-
-                    if (!tindera.getUid().equals(requestSnap.getString("requestedBy"))) {
-                        throw new IllegalStateException("You can only edit your own requests.");
-                    }
-
-                    if (!"pending".equals(requestSnap.getString("status"))) {
-                        throw new IllegalStateException("Only pending requests can be edited.");
-                    }
-
-                    if (!"price_change".equals(requestSnap.getString("type"))) {
-                        throw new IllegalStateException("This is not a price-change request.");
-                    }
-
-                    Map<String, Object> productData =
-                            (Map<String, Object>) requestSnap.get("productData");
-
-                    if (productData == null) {
-                        throw new IllegalStateException("Request product data is missing.");
-                    }
-
-                    String barcode = (String) productData.get("barcode");
-                    if (barcode == null || barcode.trim().isEmpty()) {
-                        throw new IllegalStateException("Product barcode is missing.");
-                    }
-
-                    DocumentReference productRef = db.collection("products").document(barcode);
-                    DocumentSnapshot productSnap = transaction.get(productRef);
-
-                    if (!productSnap.exists()) {
-                        throw new IllegalStateException("Product no longer exists.");
-                    }
-
-                    Number currentPriceValue = (Number) productSnap.get("price");
-                    double currentPrice = currentPriceValue != null
-                            ? currentPriceValue.doubleValue() : 0.0;
-
-                    if (newPrice < 0 || newPrice == currentPrice) {
-                        throw new IllegalStateException("Enter a different valid price.");
-                    }
-
-                    Map<String, Object> updatedData = new HashMap<>();
-                    updatedData.put("barcode", barcode);
-                    updatedData.put("productName", productSnap.getString("name"));
-                    updatedData.put("currentPrice", currentPrice);
-                    updatedData.put("newPrice", newPrice);
-
-                    transaction.update(requestRef, "productData", updatedData);
-                    return null;
-                }).addOnSuccessListener(v -> callback.onSuccess(null))
-                .addOnFailureListener(e -> callback.onError(friendly(e)));
-    }
-
-    /** Tindera: removes their own pending request. */
-    public void removePendingRequest(
-            String requestId,
-            AppUser tindera,
-            RepoCallback<Void> callback
-    ) {
-        DocumentReference requestRef = db.collection("requests").document(requestId);
-
-        db.runTransaction(transaction -> {
-                    DocumentSnapshot requestSnap = transaction.get(requestRef);
-
-                    if (!requestSnap.exists()) {
-                        throw new IllegalStateException("Request not found.");
-                    }
-
-                    if (!tindera.getUid().equals(requestSnap.getString("requestedBy"))) {
-                        throw new IllegalStateException("You can only remove your own requests.");
-                    }
-
-                    if (!"pending".equals(requestSnap.getString("status"))) {
-                        throw new IllegalStateException("Only pending requests can be removed.");
-                    }
-
-                    transaction.delete(requestRef);
-                    return null;
-                }).addOnSuccessListener(v -> callback.onSuccess(null))
-                .addOnFailureListener(e -> callback.onError(friendly(e)));
-    }
-
-    /** Admin: approves a price-change request and logs the actual price change. */
-    public void approvePriceChangeRequest(
-            String requestId,
-            AppUser admin,
-            RepoCallback<Void> callback
-    ) {
-        DocumentReference requestRef = db.collection("requests").document(requestId);
-        DocumentReference logRef = db.collection("activityLogs").document();
-
-        db.runTransaction(transaction -> {
-                    DocumentSnapshot requestSnap = transaction.get(requestRef);
-
-                    if (!requestSnap.exists()) {
-                        throw new IllegalStateException("Request not found.");
-                    }
-
-                    if (!"pending".equals(requestSnap.getString("status"))) {
-                        throw new IllegalStateException("This request has already been reviewed.");
-                    }
-
-                    if (!"price_change".equals(requestSnap.getString("type"))) {
-                        throw new IllegalStateException("This is not a price-change request.");
-                    }
-
-                    Map<String, Object> productData =
-                            (Map<String, Object>) requestSnap.get("productData");
-
-                    if (productData == null) {
-                        throw new IllegalStateException("Request product data is missing.");
-                    }
-
-                    String barcode = (String) productData.get("barcode");
-                    Object newPriceValue = productData.get("newPrice");
-
-                    if (barcode == null || !(newPriceValue instanceof Number)) {
-                        throw new IllegalStateException("The requested price information is invalid.");
-                    }
-
-                    double newPrice = ((Number) newPriceValue).doubleValue();
-
-                    if (newPrice < 0) {
-                        throw new IllegalStateException("The requested price is invalid.");
-                    }
-
-                    DocumentReference productRef = db.collection("products").document(barcode);
-                    DocumentSnapshot productSnap = transaction.get(productRef);
-
-                    if (!productSnap.exists()) {
-                        throw new IllegalStateException("Product no longer exists.");
-                    }
-
-                    Number oldPriceValue = (Number) productSnap.get("price");
-                    double oldPrice = oldPriceValue != null ? oldPriceValue.doubleValue() : 0.0;
-                    String productName = productSnap.getString("name");
-
-                    transaction.update(productRef,
-                            "price", newPrice,
-                            "updatedAt", FieldValue.serverTimestamp(),
-                            "updatedBy", admin.getUid());
-
-                    Map<String, Object> requestUpdate = new HashMap<>();
-                    requestUpdate.put("status", "approved");
-                    requestUpdate.put("reviewedBy", admin.getUid());
-                    requestUpdate.put("reviewedAt", FieldValue.serverTimestamp());
-                    transaction.update(requestRef, requestUpdate);
-
-                    Map<String, Object> log = new HashMap<>();
-                    log.put("userId", admin.getUid());
-                    log.put("userName", admin.getName());
-                    log.put("action", "price_change_approved");
-                    log.put("barcode", barcode);
-                    log.put("productName", productName != null ? productName : barcode);
-                    log.put("field", "price");
-                    log.put("oldValue", oldPrice);
-                    log.put("newValue", newPrice);
-                    log.put("timestamp", FieldValue.serverTimestamp());
-                    transaction.set(logRef, log);
-
-                    return null;
-                }).addOnSuccessListener(v -> callback.onSuccess(null))
-                .addOnFailureListener(e -> callback.onError(friendly(e)));
-    }
-
-    /** Admin: rejects a pending product or price-change request. */
-    public void declineRequest(
-            String requestId,
-            AppUser admin,
-            RepoCallback<Void> callback
-    ) {
-        DocumentReference requestRef = db.collection("requests").document(requestId);
-        DocumentReference logRef = db.collection("activityLogs").document();
-
-        db.runTransaction(transaction -> {
-                    DocumentSnapshot requestSnap = transaction.get(requestRef);
-
-                    if (!requestSnap.exists()) {
-                        throw new IllegalStateException("Request not found.");
-                    }
-
-                    if (!"pending".equals(requestSnap.getString("status"))) {
-                        throw new IllegalStateException("This request has already been reviewed.");
-                    }
-
-                    Map<String, Object> requestUpdate = new HashMap<>();
-                    requestUpdate.put("status", "rejected");
-                    requestUpdate.put("reviewedBy", admin.getUid());
-                    requestUpdate.put("reviewedAt", FieldValue.serverTimestamp());
-                    transaction.update(requestRef, requestUpdate);
-
-                    Map<String, Object> log = new HashMap<>();
-                    log.put("userId", admin.getUid());
-                    log.put("userName", admin.getName());
-                    log.put("action", "request_rejected");
-                    log.put("barcode", null);
-                    log.put("productName", requestSnap.getString("type"));
-                    log.put("field", "request");
-                    log.put("oldValue", "pending");
-                    log.put("newValue", "rejected");
-                    log.put("timestamp", FieldValue.serverTimestamp());
-                    transaction.set(logRef, log);
-
-                    return null;
-                }).addOnSuccessListener(v -> callback.onSuccess(null))
-                .addOnFailureListener(e -> callback.onError(friendly(e)));
-    }
-
-    /** Tindera: removes/cancels their product request. */
-    public void removeRequest(String requestId, RepoCallback<Void> callback) {
-        db.collection("requests").document(requestId).delete()
-                .addOnSuccessListener(v -> callback.onSuccess(null))
-                .addOnFailureListener(e -> callback.onError(friendly(e)));
-    }
-
-    /** Tindera: updates their pending product request data. */
-    public void updateRequest(String requestId, Map<String, Object> productData, RepoCallback<Void> callback) {
-        Map<String, Object> update = new HashMap<>();
-        update.put("productData", productData);
-        db.collection("requests").document(requestId).update(update)
-                .addOnSuccessListener(v -> callback.onSuccess(null))
+                .addOnSuccessListener(v -> {
+                    String productName = productData.get("name") != null ? String.valueOf(productData.get("name")) : "Product";
+                    AppNotificationHelper.notifyProductApproved(productName);
+                    callback.onSuccess(null);
+                })
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
     }
 

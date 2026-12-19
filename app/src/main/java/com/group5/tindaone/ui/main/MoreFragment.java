@@ -16,11 +16,13 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.group5.tindaone.R;
 import com.group5.tindaone.data.AuthRepository;
+import com.group5.tindaone.data.LocalAppNotificationRepository;
+import com.group5.tindaone.data.RepoCallback;
 import com.group5.tindaone.databinding.FragmentMoreBinding;
 import com.group5.tindaone.ui.login.LoginActivity;
 import com.group5.tindaone.ui.logs.ActivityLogActivity;
+import com.group5.tindaone.ui.notifications.AppNotificationsActivity;
 import com.group5.tindaone.ui.products.PendingRequestsActivity;
-import com.group5.tindaone.ui.users.ActivityLogsActivity;
 import com.group5.tindaone.ui.users.ManageUsersActivity;
 
 import java.util.ArrayList;
@@ -49,7 +51,22 @@ public class MoreFragment extends Fragment {
     public void onViewCreated(
             @NonNull View view,
             @Nullable Bundle savedInstanceState) {
+        loadProfileAndActions();
 
+        b.btnLogout.setOnClickListener(v ->
+                new AlertDialog.Builder(requireContext())
+                        .setTitle("Log out?")
+                        .setMessage("Are you sure you want to log out of TindaOne?")
+                        .setPositiveButton(
+                                "Log out",
+                                (dialog, which) -> performLogout()
+                        )
+                        .setNegativeButton("Cancel", null)
+                        .show()
+        );
+    }
+
+    private void loadProfileAndActions() {
         MainViewModel main =
                 new ViewModelProvider(requireActivity()).get(MainViewModel.class);
 
@@ -66,80 +83,90 @@ public class MoreFragment extends Fragment {
                             : "Role: Tindera (staff)"
             );
 
-            List<String> actions = new ArrayList<>();
+            String role = user.isAdmin() ? "Admin" : "Tindera";
+            new LocalAppNotificationRepository(requireContext()).getUnreadCount(role, new RepoCallback<Integer>() {
+                @Override public void onSuccess(Integer unreadCount) {
+                    if (getContext() == null) return;
+                    List<String> actions = new ArrayList<>();
 
-            if (user.isAdmin()) {
-                actions.add("Manage Tinderas");
-                actions.add("Review pending requests");
-                actions.add("Activity log");
-            } else {
-                actions.add("My product requests");
-                actions.add("My activity");
-            }
+                    if (user.isAdmin()) {
+                        actions.add("Manage Tinderas");
+                        actions.add("Review pending requests");
+                        actions.add("Activity log");
+                    } else {
+                        actions.add("My product requests");
+                        actions.add("My activity");
+                    }
 
-            ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                    requireContext(),
-                    R.layout.item_more_action,
-                    R.id.tvActionTitle,
-                    actions
-            );
+                    String notifTitle = unreadCount != null && unreadCount > 0 ?
+                            "Notifications (" + unreadCount + " unread)" : "Notifications";
+                    actions.add(notifTitle);
 
-            b.listViewActions.setAdapter(adapter);
-            b.listViewActions.setVisibility(View.VISIBLE);
+                    ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                            requireContext(),
+                            R.layout.item_more_action,
+                            R.id.tvActionTitle,
+                            actions
+                    );
 
-            b.listViewActions.setOnItemClickListener(
-                    (parent, v, position, id) -> {
+                    b.listViewActions.setAdapter(adapter);
+                    b.listViewActions.setVisibility(View.VISIBLE);
 
-                        String action = actions.get(position);
+                    b.listViewActions.setOnItemClickListener(
+                            (parent, v, position, id) -> {
 
-                        if ("Manage Tinderas".equals(action)) {
+                                String action = actions.get(position);
 
-                            startActivity(new Intent(
-                                    requireContext(),
-                                    ManageUsersActivity.class
-                            ));
+                                if ("Manage Tinderas".equals(action)) {
 
-                        } else if ("Review pending requests".equals(action) || "My product requests".equals(action)) {
+                                    startActivity(new Intent(
+                                            requireContext(),
+                                            ManageUsersActivity.class
+                                    ));
 
-                            startActivity(new Intent(
-                                    requireContext(),
-                                    PendingRequestsActivity.class
-                            ));
+                                } else if ("Review pending requests".equals(action) || "My product requests".equals(action)) {
 
-                        } else if ("Activity log".equals(action)) {
+                                    startActivity(new Intent(
+                                            requireContext(),
+                                            PendingRequestsActivity.class
+                                    ));
 
-                            startActivity(new Intent(
-                                    requireContext(),
-                                    ActivityLogActivity.class
-                            ));
+                                } else if ("Activity log".equals(action)) {
 
-                        } else if ("My activity".equals(action)) {
-
-                            startActivity(
-                                    new Intent(
+                                    startActivity(new Intent(
                                             requireContext(),
                                             ActivityLogActivity.class
-                                    ).putExtra(
-                                            ActivityLogActivity.EXTRA_MINE,
-                                            true
-                                    )
-                            );
-                        }
-                    }
-            );
-        });
+                                    ));
 
-        b.btnLogout.setOnClickListener(v ->
-                new AlertDialog.Builder(requireContext())
-                        .setTitle("Log out?")
-                        .setMessage("Are you sure you want to log out of TindaOne?")
-                        .setPositiveButton(
-                                "Log out",
-                                (dialog, which) -> performLogout()
-                        )
-                        .setNegativeButton("Cancel", null)
-                        .show()
-        );
+                                } else if ("My activity".equals(action)) {
+
+                                    startActivity(
+                                            new Intent(
+                                                    requireContext(),
+                                                    ActivityLogActivity.class
+                                            ).putExtra(
+                                                    ActivityLogActivity.EXTRA_MINE,
+                                                    true
+                                            )
+                                    );
+                                } else if (action.startsWith("Notifications")) {
+                                    startActivity(new Intent(
+                                            requireContext(),
+                                            AppNotificationsActivity.class
+                                    ));
+                                }
+                            }
+                    );
+                }
+                @Override public void onError(String message) {}
+            });
+        });
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        loadProfileAndActions();
     }
 
     private void performLogout() {
