@@ -38,13 +38,7 @@
 
         <activity android:name=".ui.scanner.ScannerActivity" android:exported="false" />
 
-        <activity android:name=".ui.logs.ActivityLogActivity" android:exported="false" />
-        <activity android:name=".ui.products.AddProductActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".ui.products.PendingRequestsActivity" android:exported="false" />
-        <activity android:name=".ui.users.ActivityLogsActivity" android:exported="false" />
-        <activity android:name=".ui.users.ManageUsersActivity" android:exported="false" />
-        <activity android:name=".ui.users.AddTinderaActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".ui.notifications.NotificationsActivity" android:exported="false" />
+        <activity android:name=".ui.restock.RestockListActivity" android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -55,6 +49,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <activity android:name=".ui.notifications.NotificationsActivity" android:exported="false" />
+        <activity android:name=".ui.logs.ActivityLogActivity" android:exported="false" />
+        <activity android:name=".ui.products.AddProductActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.products.PendingRequestsActivity" android:exported="false" />
+        <activity android:name=".ui.users.ActivityLogsActivity" android:exported="false" />
+        <activity android:name=".ui.users.ManageUsersActivity" android:exported="false" />
+        <activity android:name=".ui.users.AddTinderaActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 
 </manifest>
