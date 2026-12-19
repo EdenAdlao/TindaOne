@@ -1,5 +1,6 @@
 package com.group5.tindaone.ui.products;
 
+import android.graphics.Color;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
@@ -11,6 +12,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
@@ -73,9 +75,11 @@ public class PendingRequestsActivity extends AppCompatActivity implements Pendin
                         if (checkedId == R.id.btnTabApproved) tab = TAB_APPROVED;
                         else if (checkedId == R.id.btnTabDeclined) tab = TAB_DECLINED;
                         else tab = TAB_PENDING;
+                        updateTabStyles(checkedId);
                         showTab();
                     });
                     b.toggleRequests.check(R.id.btnTabPending);
+                    updateTabStyles(R.id.btnTabPending);
                 }
                 loadRequests();
             }
@@ -83,6 +87,21 @@ public class PendingRequestsActivity extends AppCompatActivity implements Pendin
                 Toast.makeText(PendingRequestsActivity.this, message, Toast.LENGTH_LONG).show();
             }
         });
+    }
+
+    private void updateTabStyles(int checkedId) {
+        if (b == null) return;
+        MaterialButton[] tabs = {b.btnTabPending, b.btnTabApproved, b.btnTabDeclined};
+        for (MaterialButton tabBtn : tabs) {
+            boolean active = tabBtn.getId() == checkedId;
+            if (active) {
+                tabBtn.setBackgroundColor(0xFF1F6F4A); // Darker green
+                tabBtn.setTextColor(Color.WHITE);
+            } else {
+                tabBtn.setBackgroundColor(0xFFEAF2EE); // Soft mint tint
+                tabBtn.setTextColor(0xFF1F6F4A); // Dark green text
+            }
+        }
     }
 
     @Override
@@ -317,6 +336,7 @@ public class PendingRequestsActivity extends AppCompatActivity implements Pendin
         catalogRepository.updateRequest(request.getId(), data, currentUser, new RepoCallback<Void>() {
             @Override public void onSuccess(Void result) {
                 Toast.makeText(PendingRequestsActivity.this, "Request updated", Toast.LENGTH_SHORT).show();
+                loadRequests();
             }
             @Override public void onError(String message) {
                 Toast.makeText(PendingRequestsActivity.this, message, Toast.LENGTH_LONG).show();

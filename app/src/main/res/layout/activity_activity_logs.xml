@@ -3,6 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:fitsSystemWindows="true"
     android:orientation="vertical"
     android:padding="20dp">
@@ -15,10 +17,12 @@
 
         <ImageButton
             android:id="@+id/btnBack"
-            style="?attr/materialButtonOutlinedStyle"
             android:layout_width="48dp"
             android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Go back"
+            android:padding="10dp"
+            android:scaleType="centerInside"
             android:src="@drawable/ic_baseline_arrow_circle_left_24"
             app:tint="?attr/colorPrimary" />
 
@@ -45,5 +49,9 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_marginTop="12dp"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:paddingHorizontal="4dp"
+        android:paddingBottom="48dp" />
 </LinearLayout>
