@@ -198,7 +198,7 @@ public class PendingRequestsActivity extends AppCompatActivity implements Pendin
                         finalData.put("stock", Integer.parseInt(etStock.getText().toString().trim()));
                     } catch (NumberFormatException ignored) {}
 
-                    catalogRepository.updateRequest(request.getId(), finalData, new RepoCallback<Void>() {
+                    catalogRepository.updateRequest(request.getId(), finalData, currentUser, new RepoCallback<Void>() {
                         @Override public void onSuccess(Void result) {
                             Toast.makeText(PendingRequestsActivity.this, "Request updated", Toast.LENGTH_SHORT).show();
                         }

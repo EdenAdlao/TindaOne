@@ -59,7 +59,6 @@
         <activity android:name=".ui.users.ManageUsersActivity" android:exported="false" />
         <activity android:name=".ui.users.AddTinderaActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".ui.notifications.AppNotificationsActivity" android:exported="false" />
     </application>
 
 </manifest>

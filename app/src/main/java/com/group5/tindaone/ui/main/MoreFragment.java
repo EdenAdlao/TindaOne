@@ -1,4 +1,3 @@
-
 package com.group5.tindaone.ui.main;
 
 import android.content.Intent;
@@ -16,174 +15,105 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.group5.tindaone.R;
 import com.group5.tindaone.data.AuthRepository;
-import com.group5.tindaone.data.LocalAppNotificationRepository;
-import com.group5.tindaone.data.RepoCallback;
 import com.group5.tindaone.databinding.FragmentMoreBinding;
 import com.group5.tindaone.ui.login.LoginActivity;
-import com.group5.tindaone.ui.logs.ActivityLogActivity;
-import com.group5.tindaone.ui.notifications.AppNotificationsActivity;
+import com.group5.tindaone.ui.notifications.NotificationsActivity;
 import com.group5.tindaone.ui.products.PendingRequestsActivity;
+import com.group5.tindaone.ui.users.ActivityLogsActivity;
 import com.group5.tindaone.ui.users.ManageUsersActivity;
 import com.group5.tindaone.util.NotificationCenter;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Profile and log out.
- * Admin-only items (activity log, manage users, pending requests) are here.
- */
+/** Profile, shortcuts (notifications, requests, logs, users) and log out. */
 public class MoreFragment extends Fragment {
+
+    private static final String ACTION_NOTIFICATIONS = "Notifications";
+    private static final String ACTION_MANAGE_TINDERAS = "Manage Tinderas";
+    private static final String ACTION_REVIEW_REQUESTS = "Review pending requests";
+    private static final String ACTION_MY_REQUESTS = "My product requests";
+    private static final String ACTION_ACTIVITY_LOGS = "Activity Logs";
 
     private FragmentMoreBinding b;
 
     @Nullable
     @Override
-    public View onCreateView(
-            @NonNull LayoutInflater inflater,
-            @Nullable ViewGroup container,
-            @Nullable Bundle savedInstanceState) {
-
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
         b = FragmentMoreBinding.inflate(inflater, container, false);
         return b.getRoot();
     }
 
     @Override
-    public void onViewCreated(
-            @NonNull View view,
-            @Nullable Bundle savedInstanceState) {
-        loadProfileAndActions();
-
-        b.btnLogout.setOnClickListener(v ->
-                new AlertDialog.Builder(requireContext())
-                        .setTitle("Log out?")
-                        .setMessage("Are you sure you want to log out of TindaOne?")
-                        .setPositiveButton(
-                                "Log out",
-                                (dialog, which) -> performLogout()
-                        )
-                        .setNegativeButton("Cancel", null)
-                        .show()
-        );
-    }
-
-    private void loadProfileAndActions() {
-        MainViewModel main =
-                new ViewModelProvider(requireActivity()).get(MainViewModel.class);
-
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        MainViewModel main = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
         main.getUser().observe(getViewLifecycleOwner(), user -> {
-
             if (user == null) return;
 
             b.tvName.setText(user.getName());
             b.tvEmail.setText(user.getEmail());
+            b.tvRoleInfo.setText(user.isAdmin()
+                    ? "Role: Admin (store owner)"
+                    : "Role: Tindera (staff)");
 
-            b.tvRoleInfo.setText(
-                    user.isAdmin()
-                            ? "Role: Admin (store owner)"
-                            : "Role: Tindera (staff)"
-            );
+            // The list of shortcuts depends on the role
+            List<String> actions = new ArrayList<>();
+            actions.add(ACTION_NOTIFICATIONS);
+            if (user.isAdmin()) {
+                actions.add(ACTION_MANAGE_TINDERAS);
+                actions.add(ACTION_REVIEW_REQUESTS);
+            } else {
+                actions.add(ACTION_MY_REQUESTS);
+            }
+            actions.add(ACTION_ACTIVITY_LOGS);
 
-            String role = user.isAdmin() ? "Admin" : "Tindera";
-            new LocalAppNotificationRepository(requireContext()).getUnreadCount(role, new RepoCallback<Integer>() {
-                @Override public void onSuccess(Integer unreadCount) {
-                    if (getContext() == null) return;
-                    List<String> actions = new ArrayList<>();
-
-                    if (user.isAdmin()) {
-                        actions.add("Manage Tinderas");
-                        actions.add("Review pending requests");
-                        actions.add("Activity log");
-                    } else {
-                        actions.add("My product requests");
-                        actions.add("My activity");
-                    }
-
-                    String notifTitle = unreadCount != null && unreadCount > 0 ?
-                            "Notifications (" + unreadCount + " unread)" : "Notifications";
-                    actions.add(notifTitle);
-
-                    ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                            requireContext(),
-                            R.layout.item_more_action,
-                            R.id.tvActionTitle,
-                            actions
-                    );
-
-                    b.listViewActions.setAdapter(adapter);
-                    b.listViewActions.setVisibility(View.VISIBLE);
-
-                    b.listViewActions.setOnItemClickListener(
-                            (parent, v, position, id) -> {
-
-                                String action = actions.get(position);
-
-                                if ("Manage Tinderas".equals(action)) {
-
-                                    startActivity(new Intent(
-                                            requireContext(),
-                                            ManageUsersActivity.class
-                                    ));
-
-                                } else if ("Review pending requests".equals(action) || "My product requests".equals(action)) {
-
-                                    startActivity(new Intent(
-                                            requireContext(),
-                                            PendingRequestsActivity.class
-                                    ));
-
-                                } else if ("Activity log".equals(action)) {
-
-                                    startActivity(new Intent(
-                                            requireContext(),
-                                            ActivityLogActivity.class
-                                    ));
-
-                                } else if ("My activity".equals(action)) {
-
-                                    startActivity(
-                                            new Intent(
-                                                    requireContext(),
-                                                    ActivityLogActivity.class
-                                            ).putExtra(
-                                                    ActivityLogActivity.EXTRA_MINE,
-                                                    true
-                                            )
-                                    );
-                                } else if (action.startsWith("Notifications")) {
-                                    startActivity(new Intent(
-                                            requireContext(),
-                                            AppNotificationsActivity.class
-                                    ));
-                                }
-                            }
-                    );
-                }
-                @Override public void onError(String message) {}
-            });
+            ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
+                    R.layout.item_more_action, R.id.tvActionTitle, actions);
+            b.listViewActions.setAdapter(adapter);
+            b.listViewActions.setVisibility(View.VISIBLE);
+            b.listViewActions.setOnItemClickListener((parent, v, position, id) ->
+                    openAction(actions.get(position)));
         });
+
+        b.btnLogout.setOnClickListener(v -> new AlertDialog.Builder(requireContext())
+                .setTitle("Log out?")
+                .setMessage("Are you sure you want to log out of TindaOne?")
+                .setPositiveButton("Log out", (dialog, which) -> performLogout())
+                .setNegativeButton("Cancel", null)
+                .show());
     }
 
-    @Override
-    public void onResume() {
-        super.onResume();
-        loadProfileAndActions();
+    private void openAction(String action) {
+        Class<?> target = null;
+        switch (action) {
+            case ACTION_NOTIFICATIONS:
+                target = NotificationsActivity.class;
+                break;
+            case ACTION_MANAGE_TINDERAS:
+                target = ManageUsersActivity.class;
+                break;
+            case ACTION_REVIEW_REQUESTS:
+            case ACTION_MY_REQUESTS:
+                target = PendingRequestsActivity.class;
+                break;
+            case ACTION_ACTIVITY_LOGS:
+                target = ActivityLogsActivity.class;
+                break;
+        }
+        if (target != null) {
+            startActivity(new Intent(requireContext(), target));
+        }
     }
 
     private void performLogout() {
-
+        // Stop the alert listener first, so the next person to log in on this
+        // phone does not receive the previous person's alerts.
+        NotificationCenter.get().stop();
         new AuthRepository().signOut();
 
-        Intent intent = new Intent(
-                requireContext(),
-                LoginActivity.class
-        );
-
-        intent.addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK |
-                        Intent.FLAG_ACTIVITY_CLEAR_TASK
-        );
-
+        Intent intent = new Intent(requireContext(), LoginActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
     }
 
