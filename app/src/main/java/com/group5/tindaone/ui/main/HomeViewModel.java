@@ -63,12 +63,18 @@ public class HomeViewModel extends ViewModel {
                     .orderBy("createdAt", Query.Direction.DESCENDING).limit(5), recentRequests);
             listenDocs(db.collection("products")
                     .whereEqualTo("isLowStock", true)
-                    .whereEqualTo("isActive", true), lowStockItems);   // sorted and cut to 5 in the fragment
+                    .whereEqualTo("isActive", true), lowStockItems);
         } else {
-            // The query must match the security rule: Tinderas may only read their own requests.
             listen(db.collection("requests")
                     .whereEqualTo("requestedBy", user.getUid())
                     .whereEqualTo("status", "pending"), pendingRequests);
+            listenDocs(db.collection("activityLogs")
+                    .whereEqualTo("userId", user.getUid()).limit(50), recentActivities);
+            listenDocs(db.collection("requests")
+                    .whereEqualTo("requestedBy", user.getUid()).limit(50), recentRequests);
+            listenDocs(db.collection("products")
+                    .whereEqualTo("isLowStock", true)
+                    .whereEqualTo("isActive", true), lowStockItems);
         }
     }
 
