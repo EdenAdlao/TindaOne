@@ -126,15 +126,20 @@ public class ProductRepository {
                     log.put("timestamp", FieldValue.serverTimestamp());
                     transaction.set(logRef, log);
 
-                    // Alerts: only when low stock is newly reached, so scanning doesn't spam
-                    if (isLow && !wasLow) {
+                    // Alerts: out of stock and newly-low go to BOTH roles; "restocked" goes to the Tinderas
+                    if (newStock == 0 && oldStock > 0) {
+                        NotificationData.notifyBoth(transaction, "out_of_stock", "Out of Stock",
+                                "'" + product.getName() + "' is out of stock.",
+                                barcode, user.getUid());
+                    } else if (isLow && !wasLow) {
                         NotificationData.notifyBoth(transaction, "low_stock", "Low Stock Warning",
                                 "'" + product.getName() + "' is running low (only " + newStock + " left).",
                                 barcode, user.getUid());
                     } else if (delta > 0) {
-                        NotificationData.post(transaction, user.isAdmin(), "restocked", "Item Restocked",
+                        transaction.set(NotificationData.ref(NotificationData.TINDERA), NotificationData.make(
+                                "restocked", "Item Restocked",
                                 "'" + product.getName() + "' restocked. Current stock: " + newStock + ".",
-                                barcode, user.getUid());
+                                barcode, user.getUid()));
                     }
 
                     product.setStock(newStock);

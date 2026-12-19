@@ -454,7 +454,7 @@ public class CatalogRepository {
 
         WriteBatch batch = db.batch();
         batch.update(requestRef, update);
-        Object name = productData.get("name");
+        Object name = productData.get("name") != null ? productData.get("name") : productData.get("productName");
         NotificationData.post(batch, false, "general_request", "Product Request Updated",
                 tindera.getName() + " edited their request for '" + name + "'.",
                 String.valueOf(productData.get("barcode")), tindera.getUid());
