@@ -13,6 +13,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.widget.PopupMenu;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.GridLayoutManager;
@@ -29,7 +30,6 @@ import com.group5.tindaone.databinding.DialogProductDetailsBinding;
 import com.group5.tindaone.databinding.FragmentProductsBinding;
 import com.group5.tindaone.model.AppUser;
 import com.group5.tindaone.model.Product;
-import com.group5.tindaone.ui.main.MainActivity;
 import com.group5.tindaone.ui.main.MainViewModel;
 import com.group5.tindaone.util.ImageUtils;
 
@@ -105,6 +105,19 @@ public class ProductListFragment extends Fragment {
         });
         b.btnAdd.setOnClickListener(v ->
                 startActivity(new Intent(requireContext(), AddProductActivity.class)));
+
+        b.btnSort.setOnClickListener(v -> {
+            PopupMenu popup = new PopupMenu(requireContext(), b.btnSort);
+            popup.getMenu().add(0, 0, 0, "Default Sort");
+            popup.getMenu().add(0, 1, 1, "Price: Low to High");
+            popup.getMenu().add(0, 2, 2, "Price: High to Low");
+            popup.setOnMenuItemClickListener(item -> {
+                sortOrder = item.getItemId();
+                applyFilter();
+                return true;
+            });
+            popup.show();
+        });
 
         b.btnLayoutToggle.setOnClickListener(v -> {
             isGrid = !isGrid;
@@ -204,27 +217,6 @@ public class ProductListFragment extends Fragment {
             if (checked) {
                 lowOnly = true;
                 selectedCategory = null;
-                applyFilter();
-            }
-        });
-
-        b.chipSortDefault.setOnCheckedChangeListener((chip, checked) -> {
-            if (checked) {
-                sortOrder = 0;
-                applyFilter();
-            }
-        });
-
-        b.chipSortAsc.setOnCheckedChangeListener((chip, checked) -> {
-            if (checked) {
-                sortOrder = 1;
-                applyFilter();
-            }
-        });
-
-        b.chipSortDesc.setOnCheckedChangeListener((chip, checked) -> {
-            if (checked) {
-                sortOrder = 2;
                 applyFilter();
             }
         });
@@ -360,7 +352,7 @@ public class ProductListFragment extends Fragment {
 
         AlertDialog dialog = new AlertDialog.Builder(requireContext())
                 .setView(dialogBinding.getRoot())
-                .create();
+        .create();
 
         dialogBinding.btnDialogClose.setOnClickListener(v -> dialog.dismiss());
 

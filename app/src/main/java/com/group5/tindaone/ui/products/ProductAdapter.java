@@ -12,6 +12,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.card.MaterialCardView;
 import com.group5.tindaone.R;
 import com.group5.tindaone.databinding.ItemProductBinding;
 import com.group5.tindaone.databinding.ItemProductGridBinding;
@@ -123,10 +124,12 @@ public class ProductAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         Product p = items.get(position);
         View itemView = holder.itemView;
 
+        MaterialCardView cardProduct = itemView.findViewById(R.id.cardProduct);
         TextView tvName = itemView.findViewById(R.id.tvName);
         TextView tvPrice = itemView.findViewById(R.id.tvPrice);
+        TextView tvStockBadge = itemView.findViewById(R.id.tvStockBadge);
         TextView tvDetails = itemView.findViewById(R.id.tvDetails);
-        TextView tvTag = itemView.findViewById(R.id.tvTag);
+        ImageView ivLowStockWarning = itemView.findViewById(R.id.ivLowStockWarning);
         ImageView ivThumb = itemView.findViewById(R.id.ivThumb);
         TextView tvInitials = itemView.findViewById(R.id.tvInitials);
         CheckBox checkbox = itemView.findViewById(R.id.checkbox);
@@ -134,14 +137,23 @@ public class ProductAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         tvName.setText(p.getName());
         String amountStr = p.getAmount() > 0 ? (p.getAmount() == (int) p.getAmount() ? String.format(Locale.US, "%d", (int) p.getAmount()) : String.format(Locale.US, "%.1f", p.getAmount())) + " " + p.getUnit() : "";
         tvPrice.setText(String.format(Locale.US, "\u20B1%.2f", p.getPrice()));
-        tvDetails.setText((amountStr.isEmpty() ? "" : amountStr + " \u00B7 ") + p.getStock() + " in stock");
+        tvDetails.setText(amountStr.isEmpty() ? "" : amountStr);
 
-        boolean isLow = p.getStock() <= p.getLowStockThreshold();
-        if (isLow) {
-            tvTag.setText("");
-            tvTag.setVisibility(View.VISIBLE);
-        } else {
-            tvTag.setVisibility(View.GONE);
+        boolean isLowOrOut = p.getStock() <= p.getLowStockThreshold();
+
+        if (cardProduct != null) {
+            cardProduct.setStrokeColor(isLowOrOut ? 0xFFB3261E : 0xFF1F6F4A);
+        }
+
+        if (tvStockBadge != null) {
+            boolean isGridItem = holder instanceof GridVH;
+            String prefix = isGridItem ? "QTY : " : "QTY LEFT: ";
+            tvStockBadge.setText(prefix + p.getStock());
+            tvStockBadge.setBackgroundResource(isLowOrOut ? R.drawable.bg_stock_badge_red : R.drawable.bg_stock_badge_green);
+        }
+
+        if (ivLowStockWarning != null) {
+            ivLowStockWarning.setVisibility(isLowOrOut ? View.VISIBLE : View.GONE);
         }
 
         if (selectionMode) {
