@@ -4,6 +4,7 @@ import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Transaction;
+import com.google.firebase.firestore.WriteBatch;
 
 import java.util.HashMap;
 import java.util.Locale;
@@ -31,6 +32,24 @@ public final class NotificationData {
         m.put("createdBy", createdBy);
         m.put("createdAt", FieldValue.serverTimestamp());
         return m;
+    }
+
+    /** If Admin did it, notify Tinderas. If Tindera did it, notify Admin. */
+    public static String targetFor(boolean isAdmin) {
+        return isAdmin ? TINDERA : ADMIN;
+    }
+
+    public static void post(Transaction tx, boolean isAdmin, String type, String title, String message, String barcode, String createdBy) {
+        tx.set(ref(targetFor(isAdmin)), make(type, title, message, barcode, createdBy));
+    }
+
+    public static void post(WriteBatch batch, boolean isAdmin, String type, String title, String message, String barcode, String createdBy) {
+        batch.set(ref(targetFor(isAdmin)), make(type, title, message, barcode, createdBy));
+    }
+
+    public static void post(boolean isAdmin, String type, String title, String message, String barcode, String createdBy) {
+        FirebaseFirestore.getInstance().collection(targetFor(isAdmin))
+                .add(make(type, title, message, barcode, createdBy));
     }
 
     /** Same alert for both Admin and Tindera (used for low / out of stock). */

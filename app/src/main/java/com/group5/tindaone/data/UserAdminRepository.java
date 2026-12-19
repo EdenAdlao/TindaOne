@@ -79,6 +79,8 @@ public class UserAdminRepository {
         WriteBatch batch = db.batch();
         batch.update(userRef, "isActive", active);
         batch.set(logRef, log);
+        NotificationData.post(batch, admin.isAdmin(), active ? "user_reactivated" : "user_deactivated", "Staff Account Updated",
+                admin.getName() + (active ? " reactivated " : " deactivated ") + target.getName(), null, admin.getUid());
         batch.commit()
                 .addOnSuccessListener(v -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError("Could not update the account. "

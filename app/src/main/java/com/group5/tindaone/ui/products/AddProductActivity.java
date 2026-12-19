@@ -197,7 +197,7 @@ public class AddProductActivity extends AppCompatActivity {
                     Product p = snap.toObject(Product.class);
                     if (p != null) {
                         b.etName.setText(p.getName());
-                        b.etCategory.setText(p.getCategory(), false);
+                        b.etCategory.setText(p.getCategory());
                         if (p.getAmount() > 0) {
                             b.etAmount.setText(p.getAmount() == (int) p.getAmount() ? String.valueOf((int) p.getAmount()) : String.valueOf(p.getAmount()));
                         }
