@@ -24,6 +24,7 @@ public class Product {
     private int stock;
     private int lowStockThreshold;
     private boolean isLowStock;
+    private boolean isManuallyRestocked;
     private boolean isActive = true;
     private boolean isBarcodeGenerated;
     private Date updatedAt;
@@ -63,6 +64,11 @@ public class Product {
     public boolean getIsLowStock() { return isLowStock; }
     @PropertyName("isLowStock")
     public void setIsLowStock(boolean lowStock) { this.isLowStock = lowStock; }
+
+    @PropertyName("isManuallyRestocked")
+    public boolean getIsManuallyRestocked() { return isManuallyRestocked; }
+    @PropertyName("isManuallyRestocked")
+    public void setIsManuallyRestocked(boolean manuallyRestocked) { this.isManuallyRestocked = manuallyRestocked; }
 
     @PropertyName("isActive")
     public boolean getIsActive() { return isActive; }

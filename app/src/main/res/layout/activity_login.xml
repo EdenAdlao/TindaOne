@@ -33,7 +33,7 @@
                 android:adjustViewBounds="true"
                 android:contentDescription="TindaOne Logo"
                 android:scaleType="fitCenter"
-                android:src="@drawable/tindaone" />
+                android:src="@drawable/logo_only" />
 
             <TextView
                 android:layout_width="wrap_content"
