@@ -5,7 +5,6 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -19,7 +18,6 @@ import com.group5.tindaone.ui.products.PendingRequestsActivity;
 import com.group5.tindaone.ui.users.ManageUsersActivity;
 
 import com.google.firebase.firestore.DocumentSnapshot;
-import com.group5.tindaone.R;
 import com.group5.tindaone.databinding.ItemDashPanelBinding;
 import com.group5.tindaone.databinding.ItemDashRowBinding;
 import com.group5.tindaone.ui.logs.ActivityLogActivity;
@@ -100,11 +98,7 @@ public class HomeFragment extends Fragment {
         home.getPendingRequests().observe(getViewLifecycleOwner(), n -> b.tvStatThird.setText(format(n)));
         home.getActiveTinderas().observe(getViewLifecycleOwner(), n -> b.tvStatFourth.setText(format(n)));
 
-        if (admin) {
-            showAdminPanels(home);
-        } else {
-            b.sectionAdmin.setVisibility(View.GONE);
-        }
+        showDashboardPanels(home, user);
     }
 
     private static String format(Integer n) {
@@ -118,45 +112,54 @@ public class HomeFragment extends Fragment {
     }
 
     @SuppressWarnings("unchecked")
-    private void showAdminPanels(HomeViewModel home) {
+    private void showDashboardPanels(HomeViewModel home, AppUser user) {
+        boolean admin = user.isAdmin();
         b.sectionAdmin.setVisibility(View.VISIBLE);
         b.sectionAdmin.removeAllViews();
 
         ItemDashPanelBinding activities = addPanel("Recent activity", "No activity yet.",
-                v -> startActivity(new Intent(requireContext(), ActivityLogActivity.class)));
+                v -> startActivity(new Intent(requireContext(), ActivityLogActivity.class)
+                        .putExtra(ActivityLogActivity.EXTRA_MINE, !admin)));
         ItemDashPanelBinding requests = addPanel("Recent requests", "No requests yet.",
                 v -> startActivity(new Intent(requireContext(), PendingRequestsActivity.class)));
         ItemDashPanelBinding lowStock = addPanel("Low in stock", "Nothing is running low.",
                 v -> ((MainActivity) requireActivity()).selectTab(R.id.nav_restock));
 
         home.getRecentActivities().observe(getViewLifecycleOwner(), docs -> {
+            List<DocumentSnapshot> sorted = new ArrayList<>(docs);
+            Collections.sort(sorted, (x, y) -> Long.compare(millisLog(y), millisLog(x)));
             List<String[]> rows = new ArrayList<>();
-            for (DocumentSnapshot d : docs) {
+            for (int i = 0; i < Math.min(5, sorted.size()); i++) {
+                DocumentSnapshot d = sorted.get(i);
                 rows.add(new String[]{LogFormat.title(d), LogFormat.detail(d)});
             }
             fill(activities, rows);
         });
 
         home.getRecentRequests().observe(getViewLifecycleOwner(), docs -> {
+            List<DocumentSnapshot> sorted = new ArrayList<>(docs);
+            Collections.sort(sorted, (x, y) -> Long.compare(millisReq(y), millisReq(x)));
             List<String[]> rows = new ArrayList<>();
-            for (DocumentSnapshot d : docs) {
+            for (int i = 0; i < Math.min(5, sorted.size()); i++) {
+                DocumentSnapshot d = sorted.get(i);
                 Map<String, Object> data = (Map<String, Object>) d.get("productData");
                 String name = data != null && data.get("name") != null
                         ? String.valueOf(data.get("name")) : "Product";
                 boolean priceChange = "price_change".equals(d.getString("type"));
                 String who = d.getString("requestedByName");
                 String status = d.getString("status");
+                String sec = admin ? ((who == null ? "Staff" : who) + " \u00B7 " + (status == null ? "pending" : status))
+                        : (status == null ? "pending" : status);
                 rows.add(new String[]{
                         (priceChange ? "Price change: " : "New product: ") + name,
-                        (who == null ? "Staff" : who) + " \u00B7 " + (status == null ? "pending" : status)});
+                        sec});
             }
             fill(requests, rows);
         });
 
         home.getLowStockItems().observe(getViewLifecycleOwner(), docs -> {
             List<DocumentSnapshot> sorted = new ArrayList<>(docs);
-            // most recently changed first; a null time means the write is still pending, so newest
-            Collections.sort(sorted, (x, y) -> Long.compare(millis(y), millis(x)));
+            Collections.sort(sorted, (x, y) -> Long.compare(millisProd(y), millisProd(x)));
             List<String[]> rows = new ArrayList<>();
             for (int i = 0; i < Math.min(5, sorted.size()); i++) {
                 DocumentSnapshot d = sorted.get(i);
@@ -168,9 +171,19 @@ public class HomeFragment extends Fragment {
         });
     }
 
-    private static long millis(DocumentSnapshot d) {
+    private static long millisLog(DocumentSnapshot d) {
+        Date t = d.getDate("timestamp");
+        return t == null ? 0L : t.getTime();
+    }
+
+    private static long millisReq(DocumentSnapshot d) {
+        Date t = d.getDate("createdAt");
+        return t == null ? 0L : t.getTime();
+    }
+
+    private static long millisProd(DocumentSnapshot d) {
         Date t = d.getDate("updatedAt");
-        return t == null ? Long.MAX_VALUE : t.getTime();
+        return t == null ? 0L : t.getTime();
     }
 
     private ItemDashPanelBinding addPanel(String title, String emptyText, View.OnClickListener onMore) {
