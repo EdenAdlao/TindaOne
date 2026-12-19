@@ -61,11 +61,13 @@ public class RestockListActivity extends AppCompatActivity implements RestockIte
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
         b = ActivityRestockListBinding.inflate(getLayoutInflater());
         setContentView(b.getRoot());
 
         listId = getIntent().getStringExtra(EXTRA_LIST_ID);
         if (listId == null || listId.isEmpty()) {
+            Toast.makeText(this, "Could not open list: ID is missing", Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
@@ -97,26 +99,32 @@ public class RestockListActivity extends AppCompatActivity implements RestockIte
         DocumentReference listRef = FirebaseFirestore.getInstance().collection("restockLists").document(listId);
 
         listReg = listRef.addSnapshotListener((snap, e) -> {
-            if (e != null || snap == null) {
-                toast("Could not load this list.");
+            if (e != null) {
+                toast("Could not load list: " + e.getMessage());
                 return;
             }
-            if (!snap.exists()) {   // deleted
-                finish();
-                return;
+            if (snap != null && snap.exists()) {
+                list = snap.toObject(RestockList.class);
+                if (list != null && (list.getId() == null || list.getId().isEmpty())) {
+                    list.setId(snap.getId());
+                }
+                render();
             }
-            list = snap.toObject(RestockList.class);
-            render();
         });
 
         itemsReg = listRef.collection("items").addSnapshotListener((snap, e) -> {
-            if (e != null || snap == null) return;
+            if (e != null) {
+                toast("Could not load items: " + e.getMessage());
+                return;
+            }
+            if (snap == null) return;
             List<RestockItem> next = new ArrayList<>();
             for (DocumentSnapshot doc : snap.getDocuments()) {
                 RestockItem it = doc.toObject(RestockItem.class);
-                if (it == null) continue;
-                if (it.getBarcode() == null || it.getBarcode().isEmpty()) it.setBarcode(doc.getId());
-                next.add(it);
+                if (it != null) {
+                    if (it.getBarcode() == null || it.getBarcode().isEmpty()) it.setBarcode(doc.getId());
+                    next.add(it);
+                }
             }
             Collections.sort(next, (x, y) -> x.getName().compareToIgnoreCase(y.getName()));
             items = next;

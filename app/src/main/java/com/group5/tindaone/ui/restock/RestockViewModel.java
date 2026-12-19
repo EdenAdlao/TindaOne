@@ -15,7 +15,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
-/** Live low-stock products plus open and finished restock lists. */
+/** Live low-stock and manually restocked products plus open and finished restock lists. */
 public class RestockViewModel extends ViewModel {
 
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
@@ -27,14 +27,11 @@ public class RestockViewModel extends ViewModel {
     private final MutableLiveData<String> error = new MutableLiveData<>();
 
     public RestockViewModel() {
-        // Source of truth for "what is low" is the products collection itself,
-        // so this tab always agrees with the Products tab and the Home card.
         registrations.add(db.collection("products")
-                .whereEqualTo("isLowStock", true)
                 .whereEqualTo("isActive", true)
                 .addSnapshotListener((snapshot, e) -> {
                     if (e != null || snapshot == null) {
-                        error.postValue("Could not load low-stock items. Check your connection and Firestore rules.");
+                        error.postValue("Could not load restock items. Check your connection and Firestore rules.");
                         return;
                     }
                     error.postValue(null);
@@ -43,18 +40,18 @@ public class RestockViewModel extends ViewModel {
                         Product p = doc.toObject(Product.class);
                         if (p == null) continue;
                         if (p.getBarcode() == null || p.getBarcode().isEmpty()) p.setBarcode(doc.getId());
-                        if (p.getStock() > p.getLowStockThreshold()) continue;   // ignore a stale flag
-                        list.add(p);
+
+                        boolean low = p.getIsLowStock() || p.getStock() <= p.getLowStockThreshold();
+                        boolean manual = p.getIsManuallyRestocked();
+                        if (low || manual) {
+                            list.add(p);
+                        }
                     }
-                    // Out of stock first, then the emptiest relative to its alert level, then by name.
                     Collections.sort(list, (a, b) -> {
-                        boolean aOut = a.getStock() <= 0;
-                        boolean bOut = b.getStock() <= 0;
-                        if (aOut != bOut) return aOut ? -1 : 1;
-                        double ra = (double) a.getStock() / Math.max(a.getLowStockThreshold(), 1);
-                        double rb = (double) b.getStock() / Math.max(b.getLowStockThreshold(), 1);
-                        int c = Double.compare(ra, rb);
-                        return c != 0 ? c : a.getName().compareToIgnoreCase(b.getName());
+                        int groupA = a.getStock() <= 0 ? 0 : (a.getStock() <= a.getLowStockThreshold() ? 1 : 2);
+                        int groupB = b.getStock() <= 0 ? 0 : (b.getStock() <= b.getLowStockThreshold() ? 1 : 2);
+                        if (groupA != groupB) return Integer.compare(groupA, groupB);
+                        return a.getName().compareToIgnoreCase(b.getName());
                     });
                     lowStock.postValue(list);
                 }));
@@ -74,7 +71,12 @@ public class RestockViewModel extends ViewModel {
                     List<RestockList> list = new ArrayList<>();
                     for (DocumentSnapshot doc : snapshot.getDocuments()) {
                         RestockList l = doc.toObject(RestockList.class);
-                        if (l != null) list.add(l);
+                        if (l != null) {
+                            if (l.getId() == null || l.getId().isEmpty()) {
+                                l.setId(doc.getId());
+                            }
+                            list.add(l);
+                        }
                     }
                     Collections.sort(list, (a, b) -> {
                         Date da = byCreated ? a.getCreatedAt() : a.getCompletedAt();

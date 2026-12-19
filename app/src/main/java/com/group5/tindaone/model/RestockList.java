@@ -31,7 +31,7 @@ public class RestockList {
 
     public RestockList() { }
 
-    public String getId() { return id; }
+    public String getId() { return id != null ? id : ""; }
     public void setId(String id) { this.id = id; }
 
     public String getDateKey() { return dateKey; }

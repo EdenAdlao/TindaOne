@@ -13,14 +13,14 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <ImageButton
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBack"
-            style="?attr/materialButtonOutlinedStyle"
+            style="?attr/materialIconButtonStyle"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="Go back"
-            android:src="@drawable/ic_baseline_arrow_circle_left_24"
-            app:tint="?attr/colorPrimary" />
+            app:icon="@drawable/ic_baseline_arrow_circle_left_24"
+            app:iconTint="?attr/colorPrimary" />
 
         <TextView
             android:id="@+id/tvTitle"

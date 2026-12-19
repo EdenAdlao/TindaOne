@@ -91,6 +91,10 @@ public class RestockRepository {
                 item.put("bought", false);
                 item.put("boughtQty", 0);
                 transaction.set(listRef.collection("items").document(p.getBarcode()), item);
+
+                if (p.getIsManuallyRestocked()) {
+                    transaction.update(db.collection("products").document(p.getBarcode()), "isManuallyRestocked", false);
+                }
             }
 
             transaction.set(logRef, log(user, "list_created", RestockList.nameOf(dateKey, seq),

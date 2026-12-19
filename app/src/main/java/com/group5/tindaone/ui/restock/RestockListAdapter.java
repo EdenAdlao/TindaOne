@@ -1,6 +1,7 @@
 package com.group5.tindaone.ui.restock;
 
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -11,21 +12,70 @@ import com.group5.tindaone.model.RestockList;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
-/** Used for both the "Open lists" and the "Archive" views. */
+/** Used for both the "Open lists" and the "Archive" views. Supports multi-selection mode. */
 public class RestockListAdapter extends RecyclerView.Adapter<RestockListAdapter.VH> {
 
     public interface Listener {
         void onOpen(RestockList list);
+        void onListLongClick(RestockList list);
+        void onSelectionChanged();
     }
 
     private final List<RestockList> items = new ArrayList<>();
+    private final Set<String> selectedIds = new HashSet<>();
     private final Listener listener;
     private final SimpleDateFormat dateFormat = new SimpleDateFormat("MMM dd, h:mm a", Locale.getDefault());
+    private boolean selectionMode = false;
 
     public RestockListAdapter(Listener listener) { this.listener = listener; }
+
+    public void setSelectionMode(boolean mode) {
+        if (this.selectionMode != mode) {
+            this.selectionMode = mode;
+            if (!mode) selectedIds.clear();
+            notifyDataSetChanged();
+            if (listener != null) listener.onSelectionChanged();
+        }
+    }
+
+    public boolean isSelectionMode() {
+        return selectionMode;
+    }
+
+    public Set<String> getSelectedIds() {
+        return selectedIds;
+    }
+
+    public List<RestockList> getSelectedLists() {
+        List<RestockList> selected = new ArrayList<>();
+        for (RestockList l : items) {
+            if (selectedIds.contains(l.getId())) {
+                selected.add(l);
+            }
+        }
+        return selected;
+    }
+
+    public void toggleSelection(String id) {
+        if (selectedIds.contains(id)) {
+            selectedIds.remove(id);
+        } else {
+            selectedIds.add(id);
+        }
+        notifyDataSetChanged();
+        if (listener != null) listener.onSelectionChanged();
+    }
+
+    public void clearSelection() {
+        selectedIds.clear();
+        notifyDataSetChanged();
+        if (listener != null) listener.onSelectionChanged();
+    }
 
     public void submit(List<RestockList> list) {
         items.clear();
@@ -60,9 +110,31 @@ public class RestockListAdapter extends RecyclerView.Adapter<RestockListAdapter.
         }
         b.tvInfo.setText(info);
 
+        if (selectionMode) {
+            b.checkbox.setVisibility(View.VISIBLE);
+            b.checkbox.setChecked(selectedIds.contains(l.getId()));
+        } else {
+            b.checkbox.setVisibility(View.GONE);
+            b.checkbox.setChecked(false);
+        }
+
         b.getRoot().setOnClickListener(v -> {
-            if (listener != null) listener.onOpen(l);
+            if (selectionMode) {
+                toggleSelection(l.getId());
+            } else {
+                if (listener != null) listener.onOpen(l);
+            }
         });
+
+        b.getRoot().setOnLongClickListener(v -> {
+            if (!done && !selectionMode) {
+                if (listener != null) listener.onListLongClick(l);
+                return true;
+            }
+            return false;
+        });
+
+        b.checkbox.setOnClickListener(v -> toggleSelection(l.getId()));
     }
 
     @Override

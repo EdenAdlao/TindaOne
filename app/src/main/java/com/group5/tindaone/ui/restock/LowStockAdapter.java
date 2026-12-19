@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Low-stock products grouped as "Out of stock" / "Running low", with multi-select checkboxes. */
+/** Low-stock and manually restocked products grouped as "Out of stock" / "Running low" / "Stocked", with multi-select checkboxes. */
 public class LowStockAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     public interface Listener {
@@ -30,6 +30,7 @@ public class LowStockAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private static final int TYPE_ITEM = 1;
     private static final int COLOR_OUT = 0xFFB3261E;
     private static final int COLOR_LOW = 0xFFB26A00;
+    private static final int COLOR_STOCKED = 0xFF1F6F4A;
 
     private final List<Object> rows = new ArrayList<>();      // String header or Product
     private final List<Product> products = new ArrayList<>();
@@ -51,10 +52,17 @@ public class LowStockAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
         List<Product> out = new ArrayList<>();
         List<Product> running = new ArrayList<>();
+        List<Product> stocked = new ArrayList<>();
         Set<String> present = new HashSet<>();
         for (Product p : list) {
             present.add(p.getBarcode());
-            (p.getStock() <= 0 ? out : running).add(p);
+            if (p.getStock() <= 0) {
+                out.add(p);
+            } else if (p.getStock() <= p.getLowStockThreshold()) {
+                running.add(p);
+            } else {
+                stocked.add(p);
+            }
         }
         rows.clear();
         if (!out.isEmpty()) {
@@ -64,6 +72,10 @@ public class LowStockAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         if (!running.isEmpty()) {
             rows.add("Running low (" + running.size() + ")");
             rows.addAll(running);
+        }
+        if (!stocked.isEmpty()) {
+            rows.add("Stocked (" + stocked.size() + ")");
+            rows.addAll(stocked);
         }
         selected.retainAll(present);   // keep ticks that are still valid
         notifyDataSetChanged();
@@ -122,7 +134,15 @@ public class LowStockAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         ItemLowStockBinding b = vh.b;
         Product p = (Product) rows.get(position);
 
-        int color = p.getStock() <= 0 ? COLOR_OUT : COLOR_LOW;
+        int color;
+        if (p.getStock() <= 0) {
+            color = COLOR_OUT;
+        } else if (p.getStock() <= p.getLowStockThreshold()) {
+            color = COLOR_LOW;
+        } else {
+            color = COLOR_STOCKED;
+        }
+
         String category = p.getCategory() == null || p.getCategory().trim().isEmpty()
                 ? "" : " \u00B7 " + p.getCategory().trim();
 
