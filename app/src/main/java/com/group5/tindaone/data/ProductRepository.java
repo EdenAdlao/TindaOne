@@ -12,6 +12,7 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.SetOptions;
 import com.group5.tindaone.model.AppUser;
 import com.group5.tindaone.model.Product;
+import com.group5.tindaone.util.AppNotificationHelper;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -149,7 +150,16 @@ public class ProductRepository {
             product.setIsLowStock(isLow);
             return product;
         })
-                .addOnSuccessListener(callback::onSuccess)
+                .addOnSuccessListener(updatedProduct -> {
+                    if (updatedProduct != null) {
+                        if (updatedProduct.getIsLowStock()) {
+                            AppNotificationHelper.notifyLowStock(updatedProduct.getName(), updatedProduct.getStock());
+                        } else {
+                            AppNotificationHelper.notifyRestocked(updatedProduct.getName(), updatedProduct.getStock());
+                        }
+                    }
+                    callback.onSuccess(updatedProduct);
+                })
                 .addOnFailureListener(callback::onError);
     }
 }

@@ -32,7 +32,7 @@ import java.util.Map;
 /**
  * Restock tab with three views:
  *  Low stock  - live low-stock products; tick several and tap "Create list".
- *  Open lists - lists being shopped; open one to tick what was bought.
+ *  Open lists - lists being shopped; open one to tick what was bought. Supports multi-selection & deletion.
  *  Archive    - finished, read-only lists.
  */
 public class RestockFragment extends Fragment {
@@ -67,7 +67,24 @@ public class RestockFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         lowAdapter = new LowStockAdapter((selected, total) -> updateCreateButton());
-        listAdapter = new RestockListAdapter(list -> openList(list.getId()));
+        listAdapter = new RestockListAdapter(new RestockListAdapter.Listener() {
+            @Override
+            public void onOpen(RestockList list) {
+                openList(list.getId());
+            }
+
+            @Override
+            public void onListLongClick(RestockList list) {
+                listAdapter.setSelectionMode(true);
+                listAdapter.toggleSelection(list.getId());
+                updateListSelectionUi();
+            }
+
+            @Override
+            public void onSelectionChanged() {
+                updateListSelectionUi();
+            }
+        });
         b.recycler.setLayoutManager(new LinearLayoutManager(requireContext()));
 
         b.btnBack.setOnClickListener(v -> {
@@ -97,6 +114,7 @@ public class RestockFragment extends Fragment {
 
         b.toggleTabs.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (!isChecked) return;
+            listAdapter.setSelectionMode(false);
             if (checkedId == R.id.btnTabLow) tab = TAB_LOW;
             else if (checkedId == R.id.btnTabOpen) tab = TAB_OPEN;
             else tab = TAB_ARCHIVE;
@@ -106,6 +124,43 @@ public class RestockFragment extends Fragment {
 
         b.cbSelectAll.setOnClickListener(v -> lowAdapter.selectAll(b.cbSelectAll.isChecked()));
         b.btnCreate.setOnClickListener(v -> onCreateClicked());
+
+        b.btnCancelSelection.setOnClickListener(v -> listAdapter.setSelectionMode(false));
+
+        b.btnDeleteSelected.setOnClickListener(v -> {
+            List<RestockList> selected = listAdapter.getSelectedLists();
+            if (selected.isEmpty()) return;
+            if (user == null) {
+                Toast.makeText(requireContext(), "User profile loading, please wait", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            new AlertDialog.Builder(requireContext())
+                    .setTitle("Delete " + selected.size() + " list(s)?")
+                    .setMessage("Are you sure you want to delete the selected open restock list(s)?")
+                    .setPositiveButton("Delete", (dialog, which) -> {
+                        for (RestockList l : selected) {
+                            repository.deleteList(l.getId(), l.displayName(), user, new RepoCallback<Void>() {
+                                @Override public void onSuccess(Void res) {}
+                                @Override public void onError(String msg) {
+                                    Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
+                                }
+                            });
+                        }
+                        Toast.makeText(requireContext(), "Deleted selected list(s)", Toast.LENGTH_SHORT).show();
+                        listAdapter.setSelectionMode(false);
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        });
+    }
+
+    private void updateListSelectionUi() {
+        if (b == null) return;
+        boolean inSelection = tab == TAB_OPEN && listAdapter.isSelectionMode();
+        int count = listAdapter.getSelectedIds().size();
+
+        b.layoutSelectionActions.setVisibility(inSelection ? View.VISIBLE : View.GONE);
+        b.tvSelectedCount.setText(count + " selected");
     }
 
     // ---------------------------------------------------------------- screen
@@ -150,6 +205,7 @@ public class RestockFragment extends Fragment {
         b.tvEmpty.setText(error != null ? error : emptyText);
         b.tvEmpty.setVisibility(error != null || count == 0 ? View.VISIBLE : View.GONE);
         updateCreateButton();
+        updateListSelectionUi();
     }
 
     private void updateCreateButton() {

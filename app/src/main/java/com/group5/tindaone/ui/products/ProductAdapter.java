@@ -58,6 +58,7 @@ public class ProductAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             this.selectionMode = mode;
             if (!mode) selectedBarcodes.clear();
             notifyDataSetChanged();
+            if (listener != null) listener.onSelectionChanged();
         }
     }
 
@@ -135,7 +136,8 @@ public class ProductAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         tvPrice.setText(String.format(Locale.US, "\u20B1%.2f", p.getPrice()));
         tvDetails.setText((amountStr.isEmpty() ? "" : amountStr + " \u00B7 ") + p.getStock() + " in stock");
 
-        if (p.getIsLowStock()) {
+        boolean isLow = p.getStock() <= p.getLowStockThreshold();
+        if (isLow) {
             tvTag.setText("");
             tvTag.setVisibility(View.VISIBLE);
         } else {

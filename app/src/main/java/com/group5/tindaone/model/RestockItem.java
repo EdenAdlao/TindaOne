@@ -1,5 +1,7 @@
 package com.group5.tindaone.model;
 
+import com.google.firebase.firestore.Exclude;
+
 import java.util.Date;
 
 /** restockLists/{listId}/items/{barcode}. qtyToBuy is a snapshot made when the list was created. */
@@ -21,6 +23,7 @@ public class RestockItem {
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
 
+    @Exclude
     public String getProductName() { return name; }
 
     public String getCategory() { return category; }
@@ -32,6 +35,7 @@ public class RestockItem {
     public boolean getBought() { return bought; }
     public void setBought(boolean bought) { this.bought = bought; }
 
+    @Exclude
     public boolean isBought() { return bought; }
 
     public int getBoughtQty() { return boughtQty; }
@@ -43,7 +47,12 @@ public class RestockItem {
     public Date getBoughtAt() { return boughtAt; }
     public void setBoughtAt(Date boughtAt) { this.boughtAt = boughtAt; }
 
+    @Exclude
     public int getCurrentStock() { return 0; }
+
+    @Exclude
     public int getSuggestedQty() { return qtyToBuy; }
+
+    @Exclude
     public int getLowStockThreshold() { return 0; }
 }

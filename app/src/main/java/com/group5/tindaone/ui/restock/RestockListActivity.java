@@ -9,10 +9,7 @@ import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.text.InputType;
 import android.view.View;
-import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
@@ -40,7 +37,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * One restock list. Open: set quantities, tick items as bought (updates stock), finish.
+ * One restock list. Open: set quantities, tick items as bought locally, finish to update stock atomically.
  * Done: read-only archive view that can still be copied or saved as PDF.
  */
 public class RestockListActivity extends AppCompatActivity implements RestockItemAdapter.Listener {
@@ -61,11 +58,13 @@ public class RestockListActivity extends AppCompatActivity implements RestockIte
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
         b = ActivityRestockListBinding.inflate(getLayoutInflater());
         setContentView(b.getRoot());
 
         listId = getIntent().getStringExtra(EXTRA_LIST_ID);
         if (listId == null || listId.isEmpty()) {
+            Toast.makeText(this, "Could not open list: ID is missing", Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
@@ -97,26 +96,32 @@ public class RestockListActivity extends AppCompatActivity implements RestockIte
         DocumentReference listRef = FirebaseFirestore.getInstance().collection("restockLists").document(listId);
 
         listReg = listRef.addSnapshotListener((snap, e) -> {
-            if (e != null || snap == null) {
-                toast("Could not load this list.");
+            if (e != null) {
+                toast("Could not load list: " + e.getMessage());
                 return;
             }
-            if (!snap.exists()) {   // deleted
-                finish();
-                return;
+            if (snap != null && snap.exists()) {
+                list = snap.toObject(RestockList.class);
+                if (list != null && (list.getId() == null || list.getId().isEmpty())) {
+                    list.setId(snap.getId());
+                }
+                render();
             }
-            list = snap.toObject(RestockList.class);
-            render();
         });
 
         itemsReg = listRef.collection("items").addSnapshotListener((snap, e) -> {
-            if (e != null || snap == null) return;
+            if (e != null) {
+                toast("Could not load items: " + e.getMessage());
+                return;
+            }
+            if (snap == null) return;
             List<RestockItem> next = new ArrayList<>();
             for (DocumentSnapshot doc : snap.getDocuments()) {
                 RestockItem it = doc.toObject(RestockItem.class);
-                if (it == null) continue;
-                if (it.getBarcode() == null || it.getBarcode().isEmpty()) it.setBarcode(doc.getId());
-                next.add(it);
+                if (it != null) {
+                    if (it.getBarcode() == null || it.getBarcode().isEmpty()) it.setBarcode(doc.getId());
+                    next.add(it);
+                }
             }
             Collections.sort(next, (x, y) -> x.getName().compareToIgnoreCase(y.getName()));
             items = next;
@@ -158,7 +163,7 @@ public class RestockListActivity extends AppCompatActivity implements RestockIte
         b.tvReadOnly.setVisibility(open ? View.GONE : View.VISIBLE);
         b.btnFinish.setVisibility(open ? View.VISIBLE : View.GONE);
         int notBought = items.size() - bought;
-        b.btnFinish.setText(open && notBought > 0 ? "Finish list (" + notBought + " not bought)" : "Finish list");
+        b.btnFinish.setText(open ? (bought > 0 ? "Finish list (" + bought + " bought)" : "Finish list (0 bought)") : "Finish list");
 
         boolean canDelete = open && bought == 0 && user != null
                 && (user.isAdmin() || user.getUid().equals(list.getCreatedBy()));
@@ -172,26 +177,8 @@ public class RestockListActivity extends AppCompatActivity implements RestockIte
     // --------------------------------------------------- adapter callbacks
 
     @Override
-    public void onTickRequested(RestockItem item, boolean wantBought) {
-        if (user == null) {
-            toast("Still loading your profile. Try again.");
-            return;
-        }
-        if (wantBought) {
-            adapter.flushPending();
-            askReceivedQty(item);
-        } else {
-            new AlertDialog.Builder(this)
-                    .setTitle("Undo this purchase?")
-                    .setMessage("Stock of " + item.getName() + " will go down by " + item.getBoughtQty() + ".")
-                    .setPositiveButton("Undo", (d, w) ->
-                            repository.unmarkBought(listId, item.getBarcode(), user, new RepoCallback<Void>() {
-                                @Override public void onSuccess(Void result) { toast("Purchase undone"); }
-                                @Override public void onError(String message) { toast(message); }
-                            }))
-                    .setNegativeButton("Cancel", null)
-                    .show();
-        }
+    public void onItemTicked() {
+        render();
     }
 
     @Override
@@ -218,60 +205,23 @@ public class RestockListActivity extends AppCompatActivity implements RestockIte
 
     // ----------------------------------------------------------------- dialogs
 
-    private void askReceivedQty(RestockItem item) {
-        EditText input = new EditText(this);
-        input.setInputType(InputType.TYPE_CLASS_NUMBER);
-        input.setText(String.valueOf(adapter.effectiveQty(item)));
-        input.setSelectAllOnFocus(true);
-
-        int pad = (int) (24 * getResources().getDisplayMetrics().density);
-        FrameLayout box = new FrameLayout(this);
-        box.setPadding(pad, 8, pad, 0);
-        box.addView(input);
-
-        new AlertDialog.Builder(this)
-                .setTitle("Received quantity")
-                .setMessage(item.getName() + "\nHow many did you buy? This is added to stock.")
-                .setView(box)
-                .setPositiveButton("Add to stock", (d, w) -> {
-                    final int qty = parsePositive(input.getText().toString());
-                    if (qty < 1) {
-                        toast("Enter a quantity of at least 1.");
-                        return;
-                    }
-                    repository.markBought(listId, item.getBarcode(), qty, user, new RepoCallback<Void>() {
-                        @Override public void onSuccess(Void result) {
-                            toast("Stock updated: +" + qty + " " + item.getName());
-                        }
-                        @Override public void onError(String message) { toast(message); }
-                    });
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
-    }
-
-    private static int parsePositive(String s) {
-        try {
-            return Integer.parseInt(s.trim());
-        } catch (NumberFormatException e) {
-            return 0;
-        }
-    }
-
     private void confirmFinish() {
         if (user == null || list == null) return;
         int bought = 0;
         for (RestockItem it : items) if (it.getBought()) bought++;
         int notBought = items.size() - bought;
-        String message = bought + " of " + items.size() + " items bought."
-                + (notBought > 0 ? "\nItems not bought stay in the Low stock tab." : "")
-                + "\n\nAfter finishing, this list becomes read-only and moves to the Archive.";
+        String message = bought + " of " + items.size() + " items marked as bought will be added to product stock."
+                + (notBought > 0 ? "\n\n(" + notBought + " item(s) not marked as bought will remain in the Low stock tab)." : "")
+                + "\n\nAfter finishing, this list will be archived.";
         new AlertDialog.Builder(this)
                 .setTitle("Finish " + list.displayName() + "?")
                 .setMessage(message)
-                .setPositiveButton("Finish list", (d, w) ->
-                        repository.finishList(listId, list.displayName(), user, new RepoCallback<Void>() {
-                            @Override public void onSuccess(Void result) { toast("List finished and archived"); }
+                .setPositiveButton("Finish & Update Stock", (d, w) ->
+                        repository.finishListWithStockUpdate(listId, list.displayName(), items, user, new RepoCallback<Void>() {
+                            @Override public void onSuccess(Void result) {
+                                toast("List finished and stock updated!");
+                                finish();
+                            }
                             @Override public void onError(String message) { toast(message); }
                         }))
                 .setNegativeButton("Cancel", null)

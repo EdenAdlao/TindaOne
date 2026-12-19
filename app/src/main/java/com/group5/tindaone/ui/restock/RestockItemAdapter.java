@@ -10,26 +10,53 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.group5.tindaone.databinding.ItemRestockItemBinding;
+import com.group5.tindaone.databinding.ItemSectionHeaderBinding;
 import com.group5.tindaone.model.RestockItem;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Items inside one list: checkbox (bought), quantity stepper, remove. Read-only when the list is done. */
-public class RestockItemAdapter extends RecyclerView.Adapter<RestockItemAdapter.VH> {
+/**
+ * Items inside one restock list, grouped by category.
+ * Ticking a checkbox locally checks/unchecks the item.
+ * Stock updates happen atomically when the list is finished.
+ */
+public class RestockItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     public interface Listener {
-        void onTickRequested(RestockItem item, boolean wantBought);
         void onQtyChanged(RestockItem item, int qty);
         void onRemove(RestockItem item);
+        void onItemTicked();
     }
 
+    private static final int TYPE_HEADER = 0;
+    private static final int TYPE_ITEM = 1;
     private static final long DEBOUNCE_MS = 500;
     private static final int MAX_QTY = 9999;
 
-    private final List<RestockItem> items = new ArrayList<>();
+    public static class Entry {
+        private final boolean isHeader;
+        private final String headerTitle;
+        private final RestockItem item;
+
+        public static Entry header(String title) { return new Entry(true, title, null); }
+        public static Entry item(RestockItem item) { return new Entry(false, null, item); }
+
+        private Entry(boolean isHeader, String headerTitle, RestockItem item) {
+            this.isHeader = isHeader;
+            this.headerTitle = headerTitle;
+            this.item = item;
+        }
+
+        public boolean isHeader() { return isHeader; }
+        public String getHeaderTitle() { return headerTitle; }
+        public RestockItem getItem() { return item; }
+    }
+
+    private final List<Entry> entries = new ArrayList<>();
     private final Map<String, Integer> pendingQty = new HashMap<>();     // shown while a write is waiting
     private final Map<String, Runnable> scheduled = new HashMap<>();     // debounced writes
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -41,13 +68,31 @@ public class RestockItemAdapter extends RecyclerView.Adapter<RestockItemAdapter.
     public void setEditable(boolean editable) { this.editable = editable; }
 
     public void submit(List<RestockItem> list) {
-        items.clear();
-        items.addAll(list);
         pendingQty.keySet().retainAll(scheduled.keySet());
+
+        Map<String, List<RestockItem>> grouped = new LinkedHashMap<>();
+        for (RestockItem it : list) {
+            String cat = it.getCategory() == null || it.getCategory().trim().isEmpty()
+                    ? "Uncategorized" : it.getCategory().trim();
+            if (!grouped.containsKey(cat)) {
+                grouped.put(cat, new ArrayList<>());
+            }
+            List<RestockItem> groupList = grouped.get(cat);
+            if (groupList != null) {
+                groupList.add(it);
+            }
+        }
+
+        entries.clear();
+        for (Map.Entry<String, List<RestockItem>> e : grouped.entrySet()) {
+            entries.add(Entry.header(e.getKey() + " (" + e.getValue().size() + ")"));
+            for (RestockItem it : e.getValue()) {
+                entries.add(Entry.item(it));
+            }
+        }
         notifyDataSetChanged();
     }
 
-    /** Sends any quantity change that is still waiting (call before leaving the screen). */
     public void flushPending() {
         for (Runnable r : new ArrayList<>(scheduled.values())) {
             handler.removeCallbacks(r);
@@ -66,6 +111,7 @@ public class RestockItemAdapter extends RecyclerView.Adapter<RestockItemAdapter.
         int next = Math.max(1, Math.min(MAX_QTY, current + delta));
         if (next == current) return;
 
+        item.setQtyToBuy(next);
         pendingQty.put(key, next);
         Runnable old = scheduled.get(key);
         if (old != null) handler.removeCallbacks(old);
@@ -78,16 +124,32 @@ public class RestockItemAdapter extends RecyclerView.Adapter<RestockItemAdapter.
         notifyItemChanged(position);
     }
 
+    @Override
+    public int getItemViewType(int position) {
+        return entries.get(position).isHeader() ? TYPE_HEADER : TYPE_ITEM;
+    }
+
     @NonNull
     @Override
-    public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        return new VH(ItemRestockItemBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
+    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        LayoutInflater inflater = LayoutInflater.from(parent.getContext());
+        if (viewType == TYPE_HEADER) {
+            return new HeaderVH(ItemSectionHeaderBinding.inflate(inflater, parent, false));
+        }
+        return new ItemVH(ItemRestockItemBinding.inflate(inflater, parent, false));
     }
 
     @Override
-    public void onBindViewHolder(@NonNull VH holder, int position) {
-        RestockItem item = items.get(position);
-        ItemRestockItemBinding b = holder.b;
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+        Entry entry = entries.get(position);
+        if (entry.isHeader()) {
+            ((HeaderVH) holder).b.tvHeader.setText(entry.getHeaderTitle());
+            return;
+        }
+
+        ItemVH vh = (ItemVH) holder;
+        RestockItem item = entry.getItem();
+        ItemRestockItemBinding b = vh.b;
         boolean bought = item.getBought();
         boolean canEdit = editable && !bought;
 
@@ -99,9 +161,15 @@ public class RestockItemAdapter extends RecyclerView.Adapter<RestockItemAdapter.
         b.cbBought.setChecked(bought);
         b.cbBought.setEnabled(editable);
         b.cbBought.setOnClickListener(v -> {
-            boolean want = b.cbBought.isChecked();
-            b.cbBought.setChecked(!want);
-            listener.onTickRequested(item, want);
+            boolean isChecked = b.cbBought.isChecked();
+            item.setBought(isChecked);
+            if (isChecked) {
+                item.setBoughtQty(effectiveQty(item));
+            } else {
+                item.setBoughtQty(0);
+            }
+            notifyItemChanged(position);
+            if (listener != null) listener.onItemTicked();
         });
 
         b.layoutStepper.setVisibility(canEdit ? View.VISIBLE : View.GONE);
@@ -117,8 +185,7 @@ public class RestockItemAdapter extends RecyclerView.Adapter<RestockItemAdapter.
         b.btnRemove.setOnClickListener(v -> listener.onRemove(item));
 
         if (bought) {
-            String info = "Bought " + item.getBoughtQty();
-            if (item.getBoughtQty() != item.getQtyToBuy()) info += " (planned " + item.getQtyToBuy() + ")";
+            String info = "Marked bought: " + (item.getBoughtQty() > 0 ? item.getBoughtQty() : effectiveQty(item));
             b.tvBoughtInfo.setText(info);
             b.tvBoughtInfo.setVisibility(View.VISIBLE);
         } else if (!editable) {
@@ -130,10 +197,15 @@ public class RestockItemAdapter extends RecyclerView.Adapter<RestockItemAdapter.
     }
 
     @Override
-    public int getItemCount() { return items.size(); }
+    public int getItemCount() { return entries.size(); }
 
-    static class VH extends RecyclerView.ViewHolder {
+    static class HeaderVH extends RecyclerView.ViewHolder {
+        final ItemSectionHeaderBinding b;
+        HeaderVH(ItemSectionHeaderBinding b) { super(b.getRoot()); this.b = b; }
+    }
+
+    static class ItemVH extends RecyclerView.ViewHolder {
         final ItemRestockItemBinding b;
-        VH(ItemRestockItemBinding b) { super(b.getRoot()); this.b = b; }
+        ItemVH(ItemRestockItemBinding b) { super(b.getRoot()); this.b = b; }
     }
 }
