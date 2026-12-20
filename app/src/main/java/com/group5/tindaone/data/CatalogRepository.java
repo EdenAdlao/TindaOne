@@ -385,7 +385,7 @@ public class CatalogRepository {
                     data.put("name", name);
                     data.put("category", productData.get("category") != null ? productData.get("category") : "");
                     data.put("amount", productData.get("amount") instanceof Number ? ((Number) productData.get("amount")).doubleValue() : 0.0);
-                    data.put("unit", productData.get("unit") != null ? productData.get("unit") : "pc");
+                    data.put("unit", productData.get("unit") != null ? productData.get("unit") : "g");
                     data.put("price", price);
                     data.put("stock", stock);
                     data.put("lowStockThreshold", threshold);

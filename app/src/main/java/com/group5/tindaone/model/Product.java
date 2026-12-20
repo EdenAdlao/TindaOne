@@ -19,7 +19,7 @@ public class Product {
     private String name = "";
     private String category = "";
     private double amount;
-    private String unit = "pc";
+    private String unit = "g";
     private double price;
     private int stock;
     private int lowStockThreshold;

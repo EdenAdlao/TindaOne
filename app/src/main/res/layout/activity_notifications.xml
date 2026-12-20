@@ -23,13 +23,14 @@
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:contentDescription="Go back"
-                android:src="@drawable/ic_back"
+                android:src="@drawable/ic_baseline_arrow_circle_left_24"
                 app:tint="?attr/colorPrimary" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
+                android:fontFamily="@font/worksans_black"
                 android:text="Notifications"
                 android:textSize="22sp"
                 android:textStyle="bold" />

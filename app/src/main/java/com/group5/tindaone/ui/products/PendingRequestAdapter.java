@@ -122,8 +122,8 @@ public class PendingRequestAdapter extends RecyclerView.Adapter<PendingRequestAd
                         ? (amount == (int) amount
                         ? String.format(Locale.US, "%d", (int) amount)
                         : String.format(Locale.US, "%.1f", amount))
-                        + " " + (unit != null ? unit : "pc")
-                        : (unit != null ? unit : "pc");
+                        + " " + (unit != null ? unit : "g")
+                        : (unit != null ? unit : "g");
 
                 String details =
                         "Request Type: New Product"

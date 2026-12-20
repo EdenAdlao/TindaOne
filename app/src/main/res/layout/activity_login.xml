@@ -36,20 +36,36 @@
                 android:scaleType="fitCenter"
                 android:src="@drawable/logo_only" />
 
-            <TextView
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="@font/worksans_black"
-                android:text="TindaOne"
-                android:textColor="?attr/colorPrimary"
-                android:textSize="32sp"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/worksans_black"
+                    android:text="Tinda"
+                    android:textColor="#1F6F4A"
+                    android:textSize="32sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/worksans_black"
+                    android:text="ONE"
+                    android:textColor="#34A853"
+                    android:textSize="32sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="Real-time inventory and barcode pricing"
+                android:text="Centralized Inventory and Barcode Pricing"
                 android:textColor="?android:attr/textColorSecondary"
                 android:textSize="14sp" />
         </LinearLayout>

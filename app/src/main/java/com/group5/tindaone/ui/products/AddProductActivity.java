@@ -410,7 +410,7 @@ public class AddProductActivity extends AppCompatActivity {
         double amount = parseDouble(text(b.etAmount), 0.0);
         int stock = parseInt(text(b.etStock), 0);
         int threshold = parseInt(text(b.etThreshold), 5);
-        String unit = text(b.etUnit).isEmpty() ? "pc" : text(b.etUnit);
+        String unit = text(b.etUnit).isEmpty() ? "g" : text(b.etUnit);
 
         Product product = new Product();
         product.setBarcode(barcode);
