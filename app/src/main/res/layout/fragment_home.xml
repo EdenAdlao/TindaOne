@@ -44,7 +44,8 @@
                         android:text="TindaOne"
                         android:textColor="?attr/colorPrimary"
                         android:textSize="13sp"
-                        android:textStyle="bold" />
+                        android:textStyle="bold"
+                        />
 
                     <TextView
                         android:id="@+id/tvGreeting"

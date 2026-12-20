@@ -26,7 +26,8 @@
                 android:layout_weight="1"
                 android:text="Products"
                 android:textSize="24sp"
-                android:textStyle="bold"/>
+                android:textStyle="bold"
+                />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSort"

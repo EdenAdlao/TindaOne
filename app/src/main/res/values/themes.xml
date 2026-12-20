@@ -1,6 +1,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
-    <style name="Base.Theme.TindaOne" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Base.Theme.TindaOne" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">#1F6F4A</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorPrimaryContainer">#E8F5E9</item>
@@ -10,6 +10,8 @@
         <item name="colorOnSecondary">#FFFFFF</item>
         <item name="colorSecondaryContainer">#E8F5E9</item>
         <item name="colorOnSecondaryContainer">#1F6F4A</item>
+
+        <item name="android:windowBackground">@color/white</item>
 
         <!-- Custom Chip Style -->
         <item name="chipStyle">@style/TindaOne.Chip</item>
