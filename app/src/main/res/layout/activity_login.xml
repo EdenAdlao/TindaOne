@@ -74,6 +74,7 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:paddingHorizontal="10dp"
             app:cardCornerRadius="16dp"
             app:cardElevation="2dp"
             app:strokeColor="#E0E0E0"
@@ -83,14 +84,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="24dp">
+                android:padding="24dp"
+                >
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="16dp"
-                    android:text="Welcome back"
-                    android:textSize="20sp"
+                    android:text="Welcome!"
+                    android:textColor="#1F6F4A"
+                    android:fontFamily="@font/worksans_black"
+                    android:layout_gravity="center"
+                    android:textSize="24sp"
                     android:textStyle="bold" />
 
                 <com.google.android.material.textfield.TextInputLayout
