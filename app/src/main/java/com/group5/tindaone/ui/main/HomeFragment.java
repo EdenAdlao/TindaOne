@@ -118,8 +118,7 @@ public class HomeFragment extends Fragment {
         b.sectionAdmin.removeAllViews();
 
         ItemDashPanelBinding activities = addPanel("Recent Activity", "No activity yet.",
-                v -> startActivity(new Intent(requireContext(), ActivityLogActivity.class)
-                        .putExtra(ActivityLogActivity.EXTRA_MINE, !admin)));
+                v -> startActivity(new Intent(requireContext(), com.group5.tindaone.ui.users.ActivityLogsActivity.class)));
         ItemDashPanelBinding requests = addPanel("Recent Requests", "No requests yet.",
                 v -> startActivity(new Intent(requireContext(), PendingRequestsActivity.class)));
         ItemDashPanelBinding lowStock = addPanel("Low in Stock", "Nothing is running low.",

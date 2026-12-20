@@ -1,24 +1,21 @@
 package com.group5.tindaone.ui.main;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
-import android.Manifest;
-import android.content.pm.PackageManager;
-import android.os.Build;
-
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.core.content.ContextCompat;
-
 import com.google.android.material.badge.BadgeDrawable;
-import com.group5.tindaone.util.NotificationCenter;
-
 import com.group5.tindaone.R;
 import com.group5.tindaone.data.AuthRepository;
 import com.group5.tindaone.databinding.ActivityMainBinding;
@@ -26,12 +23,18 @@ import com.group5.tindaone.ui.login.LoginActivity;
 import com.group5.tindaone.ui.products.ProductListFragment;
 import com.group5.tindaone.ui.restock.RestockFragment;
 import com.group5.tindaone.ui.scanner.ScannerActivity;
+import com.group5.tindaone.util.NotificationCenter;
 
-/** Shell with the bottom bar. The center circular button opens the scanner. */
+import java.util.ArrayList;
+import java.util.List;
+
+/** Shell with the bottom bar. Back button navigates tab history until Home, then closes the app. */
 public class MainActivity extends AppCompatActivity {
 
     private ActivityMainBinding b;
     private MainViewModel viewModel;
+    private final List<Integer> tabHistory = new ArrayList<>();
+    private boolean isBackNavigating = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,14 +76,39 @@ public class MainActivity extends AppCompatActivity {
                 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
             askNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
-        };
+        }
 
         b.fabScan.setOnClickListener(v ->
                 startActivity(new Intent(this, ScannerActivity.class)));
 
         b.bottomNav.setOnItemSelectedListener(item -> {
-            showScreen(item.getItemId());
+            int newId = item.getItemId();
+            int currentId = b.bottomNav.getSelectedItemId();
+            if (!isBackNavigating && newId != currentId) {
+                tabHistory.remove((Integer) newId);
+                tabHistory.add(currentId);
+            }
+            showScreen(newId);
             return true;
+        });
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (!tabHistory.isEmpty()) {
+                    int prevTab = tabHistory.remove(tabHistory.size() - 1);
+                    isBackNavigating = true;
+                    b.bottomNav.setSelectedItemId(prevTab);
+                    isBackNavigating = false;
+                } else if (b.bottomNav.getSelectedItemId() != R.id.nav_home) {
+                    isBackNavigating = true;
+                    b.bottomNav.setSelectedItemId(R.id.nav_home);
+                    isBackNavigating = false;
+                } else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                }
+            }
         });
 
         if (savedInstanceState == null) {
