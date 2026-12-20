@@ -11,6 +11,7 @@ import com.google.firebase.firestore.WriteBatch;
 import com.group5.tindaone.model.AppUser;
 import com.group5.tindaone.model.Product;
 import com.group5.tindaone.model.RestockItem;
+import com.group5.tindaone.util.BarcodeUtils;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -506,21 +507,18 @@ public class CatalogRepository {
     }
 
     public void generateBarcode(RepoCallback<String> callback) {
-        products().orderBy("barcode", Query.Direction.DESCENDING).limit(1).get()
-                .addOnSuccessListener(snapshot -> {
-                    long next = 1000000000L;
-                    for (DocumentSnapshot doc : snapshot.getDocuments()) {
-                        String b = doc.getString("barcode");
-                        if (b != null && b.matches("\\d{10}")) {
-                            long parsed = Long.parseLong(b);
-                            if (parsed >= next) {
-                                next = parsed + 1;
-                            }
-                        }
+        long uniqueSeq = Math.abs((System.currentTimeMillis() + (long) (Math.random() * 10000)) % 1000000000L);
+        String uniqueCode = BarcodeUtils.buildInStoreCode(uniqueSeq);
+
+        db.collection("products").document(uniqueCode).get()
+                .addOnSuccessListener(snap -> {
+                    if (!snap.exists()) {
+                        callback.onSuccess(uniqueCode);
+                    } else {
+                        callback.onSuccess(BarcodeUtils.buildInStoreCode(uniqueSeq + 101));
                     }
-                    callback.onSuccess(String.valueOf(next));
                 })
-                .addOnFailureListener(e -> callback.onError(friendly(e)));
+                .addOnFailureListener(e -> callback.onSuccess(uniqueCode));
     }
 
     private void executeApprove(String requestId, Map<String, Object> productData,

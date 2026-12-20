@@ -250,11 +250,23 @@
                             android:text="Generate barcode"
                             app:cornerRadius="10dp" />
 
+                        <TextView
+                            android:id="@+id/tvBarcodeProductName"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:fontFamily="@font/worksans_bold"
+                            android:gravity="center"
+                            android:textColor="?android:attr/textColorPrimary"
+                            android:textSize="16sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
+
                         <ImageView
                             android:id="@+id/ivBarcode"
                             android:layout_width="match_parent"
-                            android:layout_height="120dp"
-                            android:layout_marginTop="12dp"
+                            android:layout_height="140dp"
+                            android:layout_marginTop="6dp"
                             android:adjustViewBounds="true"
                             android:contentDescription="Generated barcode"
                             android:visibility="gone" />

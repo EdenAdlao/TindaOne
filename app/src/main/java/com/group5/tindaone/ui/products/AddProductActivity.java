@@ -7,6 +7,8 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.Toast;
@@ -21,7 +23,6 @@ import androidx.print.PrintHelper;
 
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.zxing.WriterException;
 import com.group5.tindaone.R;
 import com.group5.tindaone.data.AuthRepository;
 import com.group5.tindaone.data.CatalogRepository;
@@ -39,7 +40,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Single form for both Admin ("Add Product") and Tindera ("Request Product").
@@ -121,6 +121,16 @@ public class AddProductActivity extends AppCompatActivity {
 
         b.btnTakePhoto.setOnClickListener(v -> launchCamera());
         b.btnChoosePhoto.setOnClickListener(v -> pickImage.launch("image/*"));
+
+        b.etName.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (generatedCode != null && !generatedCode.isEmpty()) {
+                    updateGeneratedBarcodeView();
+                }
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
 
         b.toggleBarcode.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (isChecked) setNoBarcodeMode(checkedId == R.id.btnNoBarcode);
@@ -247,14 +257,7 @@ public class AddProductActivity extends AppCompatActivity {
                         if (p.getIsBarcodeGenerated()) {
                             setNoBarcodeMode(true);
                             generatedCode = p.getBarcode();
-                            try {
-                                b.ivBarcode.setImageBitmap(BarcodeUtils.encode(generatedCode, 600, 200));
-                                b.ivBarcode.setVisibility(View.VISIBLE);
-                                b.tvBarcodeNumber.setText(generatedCode);
-                                b.tvBarcodeNumber.setVisibility(View.VISIBLE);
-                            } catch (WriterException e) {
-                                e.printStackTrace();
-                            }
+                            updateGeneratedBarcodeView();
                         }
                     }
                 });
@@ -283,14 +286,7 @@ public class AddProductActivity extends AppCompatActivity {
             @Override public void onSuccess(String code) {
                 generatedCode = code;
                 b.btnGenerate.setEnabled(true);
-                try {
-                    b.ivBarcode.setImageBitmap(BarcodeUtils.encode(code, 600, 200));
-                    b.tvBarcodeNumber.setText(code);
-                    b.ivBarcode.setVisibility(View.VISIBLE);
-                    b.tvBarcodeNumber.setVisibility(View.VISIBLE);
-                } catch (WriterException e) {
-                    showError("Could not draw the barcode.");
-                }
+                updateGeneratedBarcodeView();
             }
 
             @Override public void onError(String message) {
@@ -298,6 +294,25 @@ public class AddProductActivity extends AppCompatActivity {
                 showError(message);
             }
         });
+    }
+
+    private void updateGeneratedBarcodeView() {
+        if (generatedCode == null || generatedCode.isEmpty()) return;
+        String name = text(b.etName).isEmpty() ? "Product Name" : text(b.etName);
+        try {
+            Bitmap label = BarcodeUtils.buildLabel(name, generatedCode);
+            if (label != null) {
+                b.tvBarcodeProductName.setText(name);
+                b.tvBarcodeProductName.setVisibility(View.VISIBLE);
+                b.ivBarcode.setImageBitmap(label);
+                b.ivBarcode.setVisibility(View.VISIBLE);
+                b.tvBarcodeNumber.setText(generatedCode);
+                b.tvBarcodeNumber.setVisibility(View.VISIBLE);
+                b.layoutLabelActions.setVisibility(View.VISIBLE);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     private void printLabel() {
@@ -339,11 +354,11 @@ public class AddProductActivity extends AppCompatActivity {
 
     private Uri createPhotoUri() {
         try {
-            File dir = new File(getCacheDir(), "camera_photos");
+            File dir = new File(getCacheDir(), "photos");
             if (!dir.exists() && !dir.mkdirs()) return null;
             File file = File.createTempFile("photo_", ".jpg", dir);
             return FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", file);
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException e) {
             Toast.makeText(this, "Could not open camera photo file.", Toast.LENGTH_SHORT).show();
             return null;
         }

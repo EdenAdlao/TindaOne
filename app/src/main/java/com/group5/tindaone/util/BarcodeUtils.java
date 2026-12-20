@@ -14,7 +14,6 @@ import android.provider.MediaStore;
 
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.MultiFormatWriter;
-import com.google.zxing.WriterException;
 import com.google.zxing.common.BitMatrix;
 
 import java.io.IOException;
@@ -43,8 +42,12 @@ public final class BarcodeUtils {
         return (10 - (sum % 10)) % 10;
     }
 
-    public static Bitmap encode(String code, int width, int height) throws WriterException {
-        BitMatrix matrix = new MultiFormatWriter().encode(code, BarcodeFormat.EAN_13, width, height);
+    public static Bitmap encode(String code, int width, int height) throws Exception {
+        if (code == null || code.trim().isEmpty()) return null;
+        String trimmed = code.trim();
+        BarcodeFormat format = (trimmed.length() == 13 && trimmed.matches("\\d{13}"))
+                ? BarcodeFormat.EAN_13 : BarcodeFormat.CODE_128;
+        BitMatrix matrix = new MultiFormatWriter().encode(trimmed, format, width, height);
         int w = matrix.getWidth();
         int h = matrix.getHeight();
         int[] pixels = new int[w * h];
@@ -59,7 +62,7 @@ public final class BarcodeUtils {
     }
 
     /** A printable label: product name, barcode bars, and the number. */
-    public static Bitmap buildLabel(String productName, String code) throws WriterException {
+    public static Bitmap buildLabel(String productName, String code) throws Exception {
         int width = 600;
         int height = 320;
         Bitmap label = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
@@ -76,7 +79,9 @@ public final class BarcodeUtils {
         canvas.drawText(title, width / 2f, 50f, paint);
 
         Bitmap bars = encode(code, 520, 160);
-        canvas.drawBitmap(bars, (width - bars.getWidth()) / 2f, 70f, null);
+        if (bars != null) {
+            canvas.drawBitmap(bars, (width - bars.getWidth()) / 2f, 70f, null);
+        }
 
         paint.setFakeBoldText(false);
         paint.setTextSize(28f);
