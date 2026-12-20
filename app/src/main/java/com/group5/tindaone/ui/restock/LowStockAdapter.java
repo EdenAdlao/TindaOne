@@ -66,11 +66,11 @@ public class LowStockAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         }
         rows.clear();
         if (!outList.isEmpty()) {
-            rows.add("Out of stock (" + outList.size() + ")");
+            rows.add("Out of Stock (" + outList.size() + ")");
             rows.addAll(outList);
         }
         if (!runningList.isEmpty()) {
-            rows.add("Running low (" + runningList.size() + ")");
+            rows.add("Running Low (" + runningList.size() + ")");
             rows.addAll(runningList);
         }
         if (!stockedList.isEmpty()) {
@@ -132,8 +132,8 @@ public class LowStockAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             vh.b.tvHeader.setText(headerTitle);
 
             List<Product> targetList = null;
-            if (headerTitle.startsWith("Out of stock")) targetList = outList;
-            else if (headerTitle.startsWith("Running low")) targetList = runningList;
+            if (headerTitle.startsWith("Out of Stock")) targetList = outList;
+            else if (headerTitle.startsWith("Running Low")) targetList = runningList;
             else if (headerTitle.startsWith("Stocked")) targetList = stockedList;
 
             if (targetList != null && !targetList.isEmpty()) {

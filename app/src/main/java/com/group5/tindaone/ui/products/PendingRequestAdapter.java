@@ -135,7 +135,7 @@ public class PendingRequestAdapter extends RecyclerView.Adapter<PendingRequestAd
                 b.tvProductDetails.setText(details);
             } else {
                 b.tvProductName.setText("Unknown Product");
-                b.tvProductDetails.setText("Request details unavailable.");
+                b.tvProductDetails.setText("Request Details Unavailable.");
             }
         }
 

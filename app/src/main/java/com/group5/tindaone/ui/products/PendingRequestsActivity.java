@@ -203,7 +203,7 @@ public class PendingRequestsActivity extends AppCompatActivity implements Pendin
         RepoCallback<Void> callback = new RepoCallback<Void>() {
             @Override
             public void onSuccess(Void result) {
-                Toast.makeText(PendingRequestsActivity.this, "Request approved", Toast.LENGTH_SHORT).show();
+                Toast.makeText(PendingRequestsActivity.this, "Request Approved", Toast.LENGTH_SHORT).show();
             }
 
             @Override
@@ -228,7 +228,7 @@ public class PendingRequestsActivity extends AppCompatActivity implements Pendin
                 .setPositiveButton("Decline", (d, w) ->
                         catalogRepository.declineRequest(request.getId(), currentUser, new RepoCallback<Void>() {
                             @Override public void onSuccess(Void result) {
-                                Toast.makeText(PendingRequestsActivity.this, "Request declined", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(PendingRequestsActivity.this, "Request Declined", Toast.LENGTH_SHORT).show();
                             }
                             @Override public void onError(String message) {
                                 Toast.makeText(PendingRequestsActivity.this, message, Toast.LENGTH_LONG).show();
@@ -313,7 +313,7 @@ public class PendingRequestsActivity extends AppCompatActivity implements Pendin
 
         Object name = data.get("productName");
         new AlertDialog.Builder(this)
-                .setTitle("Edit price request")
+                .setTitle("Edit Price Request")
                 .setMessage(name == null ? "" : String.valueOf(name))
                 .setView(layout)
                 .setPositiveButton("Save", (d, w) -> {
@@ -335,7 +335,7 @@ public class PendingRequestsActivity extends AppCompatActivity implements Pendin
     private void saveEdit(PendingRequest request, Map<String, Object> data) {
         catalogRepository.updateRequest(request.getId(), data, currentUser, new RepoCallback<Void>() {
             @Override public void onSuccess(Void result) {
-                Toast.makeText(PendingRequestsActivity.this, "Request updated", Toast.LENGTH_SHORT).show();
+                Toast.makeText(PendingRequestsActivity.this, "Request Updated", Toast.LENGTH_SHORT).show();
                 loadRequests();
             }
             @Override public void onError(String message) {

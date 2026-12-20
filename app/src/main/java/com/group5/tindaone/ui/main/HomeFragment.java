@@ -57,9 +57,9 @@ public class HomeFragment extends Fragment {
         String name = user.getName() == null ? "" : user.getName().trim();
         String firstName = name.isEmpty() ? "there" : name.split(" ")[0];
 
-        b.tvGreeting.setText(admin ? "Admin dashboard" : "Hi, " + firstName);
+        b.tvGreeting.setText(admin ? "Dashboard" : "Hi, " + firstName);
         b.tvRole.setText(admin ? "Admin" : "Tindera");
-        b.lblStatThird.setText(admin ? "Pending requests" : "My pending requests");
+        b.lblStatThird.setText(admin ? "Pending Requests" : "My Pending Requests");
         b.cardActiveTinderas.setVisibility(admin ? View.VISIBLE : View.GONE);
 
         // 1. Products card -> Products tab
@@ -117,12 +117,12 @@ public class HomeFragment extends Fragment {
         b.sectionAdmin.setVisibility(View.VISIBLE);
         b.sectionAdmin.removeAllViews();
 
-        ItemDashPanelBinding activities = addPanel("Recent activity", "No activity yet.",
+        ItemDashPanelBinding activities = addPanel("Recent Activity", "No activity yet.",
                 v -> startActivity(new Intent(requireContext(), ActivityLogActivity.class)
                         .putExtra(ActivityLogActivity.EXTRA_MINE, !admin)));
-        ItemDashPanelBinding requests = addPanel("Recent requests", "No requests yet.",
+        ItemDashPanelBinding requests = addPanel("Recent Requests", "No requests yet.",
                 v -> startActivity(new Intent(requireContext(), PendingRequestsActivity.class)));
-        ItemDashPanelBinding lowStock = addPanel("Low in stock", "Nothing is running low.",
+        ItemDashPanelBinding lowStock = addPanel("Low in Stock", "Nothing is running low.",
                 v -> ((MainActivity) requireActivity()).selectTab(R.id.nav_restock));
 
         home.getRecentActivities().observe(getViewLifecycleOwner(), docs -> {

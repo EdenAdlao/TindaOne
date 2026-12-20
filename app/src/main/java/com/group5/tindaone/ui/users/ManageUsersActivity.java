@@ -105,7 +105,7 @@ public class ManageUsersActivity extends AppCompatActivity implements UserAdapte
         repository.setActive(admin, user, active, new RepoCallback<Void>() {
             @Override public void onSuccess(Void result) {
                 Toast.makeText(ManageUsersActivity.this,
-                        active ? "Account reactivated" : "Account deactivated", Toast.LENGTH_SHORT).show();
+                        active ? "Account Reactivated" : "Account deactivated", Toast.LENGTH_SHORT).show();
             }
             @Override public void onError(String message) {
                 Toast.makeText(ManageUsersActivity.this, message, Toast.LENGTH_LONG).show();

@@ -232,7 +232,7 @@ public class RestockItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
         b.btnRemove.setOnClickListener(v -> listener.onRemove(item));
 
         if (bought) {
-            String info = "Marked bought: " + (item.getBoughtQty() > 0 ? item.getBoughtQty() : effectiveQty(item));
+            String info = "QTY: " + (item.getBoughtQty() > 0 ? item.getBoughtQty() : effectiveQty(item));
             b.tvBoughtInfo.setText(info);
             b.tvBoughtInfo.setVisibility(View.VISIBLE);
         } else if (!editable) {

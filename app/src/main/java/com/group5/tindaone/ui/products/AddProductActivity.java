@@ -137,14 +137,14 @@ public class AddProductActivity extends AppCompatActivity {
                 boolean admin = user.isAdmin();
                 if (editBarcode != null && !editBarcode.isEmpty()) {
                     if (admin) {
-                        b.tvTitle.setText("Edit product");
-                        b.btnSave.setText("Update product");
+                        b.tvTitle.setText("Edit Product");
+                        b.btnSave.setText("Update Product");
                     } else {
                         setupTinderaPriceChangeMode();
                     }
                 } else {
-                    b.tvTitle.setText(admin ? "Add product" : "Request product");
-                    b.btnSave.setText(admin ? "Save product" : "Send request");
+                    b.tvTitle.setText(admin ? "Add Product" : "Request Product");
+                    b.btnSave.setText(admin ? "Save Product" : "Send Request");
                 }
 
                 b.btnSave.setEnabled(true);
@@ -231,8 +231,8 @@ public class AddProductActivity extends AppCompatActivity {
     }
 
     private void setupTinderaPriceChangeMode() {
-        b.tvTitle.setText("Request price change");
-        b.btnSave.setText("Send price-change request");
+        b.tvTitle.setText("Request Price Change");
+        b.btnSave.setText("Send Price-change Request");
 
         // Tinderas may only change the product price.
         b.etName.setEnabled(false);
@@ -434,7 +434,7 @@ public class AddProductActivity extends AppCompatActivity {
                     @Override
                     public void onSuccess(Void result) {
                         Toast.makeText(AddProductActivity.this,
-                                "Product updated", Toast.LENGTH_SHORT).show();
+                                "Product Updated", Toast.LENGTH_SHORT).show();
                         finishWithResult(editBarcode);
                     }
 
@@ -471,7 +471,7 @@ public class AddProductActivity extends AppCompatActivity {
         } else if (user.isAdmin()) {
             repository.createProduct(product, user, new RepoCallback<Product>() {
                 @Override public void onSuccess(Product result) {
-                    Toast.makeText(AddProductActivity.this, "Product saved", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(AddProductActivity.this, "Product Saved", Toast.LENGTH_SHORT).show();
                     finishWithResult(savedBarcode);
                 }
                 @Override public void onError(String message) {

@@ -41,7 +41,7 @@ public class ActivityLogsActivity extends AppCompatActivity {
         new AuthRepository().loadCurrentUser(new AuthRepository.Callback<AppUser>() {
             @Override public void onSuccess(AppUser result) {
                 currentUser = result;
-                if (!result.isAdmin()) b.tvTitle.setText("My activity");
+                if (!result.isAdmin()) b.tvTitle.setText("My Activity");
                 loadLogs();
             }
             @Override public void onError(String message) {

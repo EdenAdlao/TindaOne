@@ -129,7 +129,7 @@ public class RestockFragment extends Fragment {
     private void refresh() {
         if (b == null) return;
 
-        b.btnTabLow.setText("Low stock (" + low.size() + ")");
+        b.btnTabLow.setText("Low Stock (" + low.size() + ")");
         b.btnTabOpen.setText("Open (" + open.size() + ")");
         b.btnTabArchive.setText("Archive");
 
@@ -165,7 +165,7 @@ public class RestockFragment extends Fragment {
     private void updateCreateButton() {
         if (b == null || lowAdapter == null) return;
         int n = lowAdapter.getSelectedCount();
-        b.btnCreate.setText(n > 0 ? "Create list (" + n + ")" : "Create list");
+        b.btnCreate.setText(n > 0 ? "+ List (" + n + ")" : "+ List");
         b.btnCreate.setEnabled(n > 0 && user != null && !creating);
         b.cbSelectAll.setChecked(n > 0 && n == low.size());
     }
@@ -196,10 +196,10 @@ public class RestockFragment extends Fragment {
         AlertDialog.Builder dialog = new AlertDialog.Builder(requireContext())
                 .setTitle("Already on an open list")
                 .setMessage(sb.toString())
-                .setPositiveButton("Add anyway", (d, w) -> createList(chosen))
+                .setPositiveButton("Add Anyway", (d, w) -> createList(chosen))
                 .setNegativeButton("Cancel", null);
         if (!withoutConflicts.isEmpty()) {
-            dialog.setNeutralButton("Skip them", (d, w) -> createList(withoutConflicts));
+            dialog.setNeutralButton("Skip Them", (d, w) -> createList(withoutConflicts));
         }
         dialog.show();
     }
@@ -212,7 +212,7 @@ public class RestockFragment extends Fragment {
                 creating = false;
                 if (!isAdded() || b == null) return;
                 lowAdapter.clearSelection();
-                Toast.makeText(requireContext(), "List created", Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(), "List Created", Toast.LENGTH_SHORT).show();
                 b.toggleTabs.check(R.id.btnTabOpen);
                 openList(listId);   // jump straight in so quantities can be reviewed
             }

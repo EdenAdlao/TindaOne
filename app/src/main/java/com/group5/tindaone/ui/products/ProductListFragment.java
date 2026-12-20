@@ -231,7 +231,7 @@ public class ProductListFragment extends Fragment {
         b.layoutSelectionBar.setVisibility(inSelection ? View.VISIBLE : View.GONE);
         b.layoutSelectionActions.setVisibility(inSelection ? View.VISIBLE : View.GONE);
 
-        b.tvSelectedCount.setText(count + " selected");
+        b.tvSelectedCount.setText(count + " Selected");
 
         MainViewModel main = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
         AppUser user = main.getUser().getValue();

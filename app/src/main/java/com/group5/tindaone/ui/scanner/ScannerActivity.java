@@ -155,7 +155,7 @@ public class ScannerActivity extends AppCompatActivity {
         }
         torchOn = !torchOn;
         camera.getCameraControl().enableTorch(torchOn);
-        b.btnTorch.setText(torchOn ? "Torch ON" : "Torch");
+        b.btnTorch.setText(torchOn ? "ON" : "OFF");
     }
 
     // ------------------------------------------------------------ UI state

@@ -31,10 +31,10 @@ public class MoreFragment extends Fragment {
 
     private static final String ACTION_NOTIFICATIONS = "Notifications";
     private static final String ACTION_MANAGE_TINDERAS = "Manage Tinderas";
-    private static final String ACTION_REVIEW_REQUESTS = "Review pending requests";
-    private static final String ACTION_MY_REQUESTS = "My product requests";
+    private static final String ACTION_REVIEW_REQUESTS = "Review Pending Requests";
+    private static final String ACTION_MY_REQUESTS = "My Product Requests";
     private static final String ACTION_ACTIVITY_LOGS = "Activity Logs";
-    private static final String ACTION_MY_ACTIVITY = "My activity";
+    private static final String ACTION_MY_ACTIVITY = "My Activity";
 
     private FragmentMoreBinding b;
 
@@ -55,8 +55,8 @@ public class MoreFragment extends Fragment {
             b.tvName.setText(user.getName());
             b.tvEmail.setText(user.getEmail());
             b.tvRoleInfo.setText(user.isAdmin()
-                    ? "Role: Admin (store owner)"
-                    : "Role: Tindera (staff)");
+                    ? "Role: Admin (Store Owner)"
+                    : "Role: Tindera (Staff)");
 
             // The list of shortcuts depends on the role
             List<String> actions = new ArrayList<>();

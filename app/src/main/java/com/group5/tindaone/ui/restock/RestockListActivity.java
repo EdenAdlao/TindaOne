@@ -156,7 +156,7 @@ public class RestockListActivity extends AppCompatActivity implements RestockIte
         b.tvReadOnly.setVisibility(open ? View.GONE : View.VISIBLE);
         b.btnFinish.setVisibility(open ? View.VISIBLE : View.GONE);
         int notBought = items.size() - bought;
-        b.btnFinish.setText(open ? (bought > 0 ? "Finish list (" + bought + " bought)" : "Finish list (0 bought)") : "Finish list");
+        b.btnFinish.setText(open ? (bought > 0 ? "Confirm (" + bought + " Items)" : "Confirm (0 bought)") : "Confirm");
 
         boolean canDelete = open && bought == 0 && user != null
                 && (user.isAdmin() || user.getUid().equals(list.getCreatedBy()));
@@ -189,7 +189,7 @@ public class RestockListActivity extends AppCompatActivity implements RestockIte
                 .setMessage("It will be taken off this list. It stays in the Low stock tab if it is still low.")
                 .setPositiveButton("Remove", (d, w) ->
                         repository.removeItem(listId, item.getBarcode(), new RepoCallback<Void>() {
-                            @Override public void onSuccess(Void result) { toast("Item removed"); }
+                            @Override public void onSuccess(Void result) { toast("Item Removed"); }
                             @Override public void onError(String message) { toast(message); }
                         }))
                 .setNegativeButton("Cancel", null)
@@ -209,7 +209,7 @@ public class RestockListActivity extends AppCompatActivity implements RestockIte
         new AlertDialog.Builder(this)
                 .setTitle("Finish " + list.displayName() + "?")
                 .setMessage(message)
-                .setPositiveButton("Finish & Update Stock", (d, w) ->
+                .setPositiveButton("Confirm & Update Stock", (d, w) ->
                         repository.finishListWithStockUpdate(listId, list.displayName(), items, user, new RepoCallback<Void>() {
                             @Override public void onSuccess(Void result) {
                                 toast("List finished and stock updated!");
@@ -229,7 +229,7 @@ public class RestockListActivity extends AppCompatActivity implements RestockIte
                 .setPositiveButton("Delete", (d, w) ->
                         repository.deleteList(listId, list.displayName(), user, new RepoCallback<Void>() {
                             @Override public void onSuccess(Void result) {
-                                toast("List deleted");
+                                toast("List Deleted");
                                 finish();
                             }
                             @Override public void onError(String message) { toast(message); }
@@ -244,7 +244,7 @@ public class RestockListActivity extends AppCompatActivity implements RestockIte
         if (list == null) return;
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm == null) return;
-        cm.setPrimaryClip(ClipData.newPlainText("TindaOne restock list", RestockExporter.buildText(list, items)));
+        cm.setPrimaryClip(ClipData.newPlainText("TindaOne Restock List", RestockExporter.buildText(list, items)));
         toast("List copied to clipboard");
     }
 
