@@ -223,6 +223,58 @@ public class RestockRepository {
 
     // ------------------------------------------------------ finish / delete
 
+    public void submitRestockFinishRequest(String listId, String listName, List<RestockItem> items, AppUser tindera, RepoCallback<Void> callback) {
+        Map<String, Object> productData = new HashMap<>();
+        productData.put("listId", listId);
+        productData.put("listName", listName);
+        productData.put("requestType", "restock_finish");
+
+        List<Map<String, Object>> serializedItems = new ArrayList<>();
+        for (RestockItem item : items) {
+            Map<String, Object> im = new HashMap<>();
+            im.put("barcode", item.getBarcode());
+            im.put("name", item.getName());
+            im.put("category", item.getCategory());
+            im.put("qtyToBuy", item.getQtyToBuy());
+            im.put("bought", item.getBought());
+            im.put("boughtQty", item.getBoughtQty());
+            serializedItems.add(im);
+        }
+        productData.put("items", serializedItems);
+
+        Map<String, Object> request = new HashMap<>();
+        request.put("type", "restock_finish");
+        request.put("requestedBy", tindera.getUid());
+        request.put("requestedByName", tindera.getName());
+        request.put("productData", productData);
+        request.put("status", "pending");
+        request.put("createdAt", FieldValue.serverTimestamp());
+
+        DocumentReference requestRef = db.collection("requests").document();
+        DocumentReference logRef = db.collection("activityLogs").document();
+
+        Map<String, Object> log = new HashMap<>();
+        log.put("userId", tindera.getUid());
+        log.put("userName", tindera.getName());
+        log.put("action", "restock_finish_request");
+        log.put("productName", listName);
+        log.put("field", "request");
+        log.put("oldValue", null);
+        log.put("newValue", "pending");
+        log.put("timestamp", FieldValue.serverTimestamp());
+
+        WriteBatch batch = db.batch();
+        batch.set(requestRef, request);
+        batch.set(logRef, log);
+        NotificationData.post(batch, false, "restock_finish_request", "Restock Finish Request",
+                tindera.getName() + " requested confirmation to finish restock list '" + listName + "'.",
+                null, tindera.getUid());
+
+        batch.commit()
+                .addOnSuccessListener(v -> callback.onSuccess(null))
+                .addOnFailureListener(e -> callback.onError(friendly(e)));
+    }
+
     public void finishList(String listId, String listName, AppUser user, RepoCallback<Void> callback) {
         DocumentReference listRef = lists().document(listId);
         DocumentReference logRef = db.collection("activityLogs").document();

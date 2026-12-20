@@ -10,6 +10,7 @@ import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.WriteBatch;
 import com.group5.tindaone.model.AppUser;
 import com.group5.tindaone.model.Product;
+import com.group5.tindaone.model.RestockItem;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -17,7 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Products catalog, barcode generation, and Tindera product/price requests. */
+/** Products catalog, barcode generation, and Tindera product/price/restock-finish requests. */
 public class CatalogRepository {
 
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
@@ -267,6 +268,10 @@ public class CatalogRepository {
             executePriceApprove(requestId, productData, admin, callback);
             return;
         }
+        if ("restock_finish".equals(productData.get("requestType")) || productData.get("listId") != null) {
+            executeRestockFinishApprove(requestId, productData, admin, callback);
+            return;
+        }
         String barcode = (String) productData.get("barcode");
         if (barcode == null || barcode.isEmpty()) {
             generateBarcode(new RepoCallback<String>() {
@@ -279,6 +284,39 @@ public class CatalogRepository {
         } else {
             executeApprove(requestId, productData, admin, callback);
         }
+    }
+
+    private void executeRestockFinishApprove(String requestId, Map<String, Object> productData,
+                                             AppUser admin, RepoCallback<Void> callback) {
+        String listId = (String) productData.get("listId");
+        String listName = (String) productData.get("listName");
+        List<Map<String, Object>> rawItems = (List<Map<String, Object>>) productData.get("items");
+        List<RestockItem> items = new ArrayList<>();
+        if (rawItems != null) {
+            for (Map<String, Object> rm : rawItems) {
+                RestockItem it = new RestockItem();
+                it.setBarcode((String) rm.get("barcode"));
+                it.setName((String) rm.get("name"));
+                it.setCategory((String) rm.get("category"));
+                it.setQtyToBuy(rm.get("qtyToBuy") instanceof Number ? ((Number) rm.get("qtyToBuy")).intValue() : 1);
+                it.setBought(rm.get("bought") instanceof Boolean && (Boolean) rm.get("bought"));
+                it.setBoughtQty(rm.get("boughtQty") instanceof Number ? ((Number) rm.get("boughtQty")).intValue() : 0);
+                items.add(it);
+            }
+        }
+
+        RestockRepository restockRepo = new RestockRepository();
+        restockRepo.finishListWithStockUpdate(listId, listName, items, admin, new RepoCallback<Void>() {
+            @Override public void onSuccess(Void result) {
+                db.collection("requests").document(requestId)
+                        .update("status", "approved", "reviewedBy", admin.getUid(), "reviewedAt", FieldValue.serverTimestamp())
+                        .addOnSuccessListener(v -> callback.onSuccess(null))
+                        .addOnFailureListener(e -> callback.onError(friendly(e)));
+            }
+            @Override public void onError(String message) {
+                callback.onError(message);
+            }
+        });
     }
 
     /** Admin approves a price change: the product price is updated, and TINDERAS are told. */

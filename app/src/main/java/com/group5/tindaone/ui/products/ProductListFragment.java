@@ -159,7 +159,7 @@ public class ProductListFragment extends Fragment {
             WriteBatch batch = db.batch();
             for (String barcode : selected) {
                 Map<String, Object> update = new HashMap<>();
-                update.put("isManuallyRestocked", true);
+                update.put("isLowStock", true);
                 update.put("updatedBy", user.getUid());
                 update.put("updatedAt", FieldValue.serverTimestamp());
                 batch.update(db.collection("products").document(barcode), update);

@@ -203,6 +203,7 @@ public class RestockListActivity extends AppCompatActivity implements RestockIte
         int bought = 0;
         for (RestockItem it : items) if (it.getBought()) bought++;
         int notBought = items.size() - bought;
+
         String message = bought + " of " + items.size() + " items marked as bought will be added to product stock."
                 + (notBought > 0 ? "\n\n(" + notBought + " item(s) not marked as bought will remain in the Low stock tab)." : "")
                 + "\n\nAfter finishing, this list will be archived.";
