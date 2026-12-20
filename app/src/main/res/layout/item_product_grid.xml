@@ -9,7 +9,7 @@
     app:cardCornerRadius="16dp"
     app:cardElevation="2dp"
     app:strokeColor="#1F6F4A"
-    app:strokeWidth="2dp">
+    app:strokeWidth="1dp">
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -81,6 +81,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:textColor="#1F6F4A"
+                android:text="P100.00"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
