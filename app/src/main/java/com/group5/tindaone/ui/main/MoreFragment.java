@@ -2,10 +2,14 @@ package com.group5.tindaone.ui.main;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -13,6 +17,10 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.google.firebase.auth.AuthCredential;
+import com.google.firebase.auth.EmailAuthProvider;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.group5.tindaone.R;
 import com.group5.tindaone.data.AuthRepository;
 import com.group5.tindaone.databinding.FragmentMoreBinding;
@@ -86,13 +94,15 @@ public class MoreFragment extends Fragment {
     }
 
     private void openAction(String action) {
+        if (action.equals(ACTION_MANAGE_TINDERAS)) {
+            promptAdminPassword();
+            return;
+        }
+
         Class<?> target = null;
         switch (action) {
             case ACTION_NOTIFICATIONS:
                 target = NotificationsActivity.class;
-                break;
-            case ACTION_MANAGE_TINDERAS:
-                target = ManageUsersActivity.class;
                 break;
             case ACTION_REVIEW_REQUESTS:
             case ACTION_MY_REQUESTS:
@@ -106,6 +116,49 @@ public class MoreFragment extends Fragment {
         if (target != null) {
             startActivity(new Intent(requireContext(), target));
         }
+    }
+
+    private void promptAdminPassword() {
+        EditText input = new EditText(requireContext());
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setHint("Enter your account password");
+
+        int pad = (int) (24 * getResources().getDisplayMetrics().density);
+        FrameLayout box = new FrameLayout(requireContext());
+        box.setPadding(pad, 8, pad, 0);
+        box.addView(input);
+
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Admin Authentication Required")
+                .setMessage("Please enter your account password to access Manage Tinderas.")
+                .setView(box)
+                .setPositiveButton("Verify", (d, w) -> {
+                    String pwd = input.getText().toString().trim();
+                    if (pwd.isEmpty()) {
+                        Toast.makeText(requireContext(), "Password cannot be empty", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    verifyAdminPassword(pwd);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void verifyAdminPassword(String password) {
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        if (currentUser == null || currentUser.getEmail() == null) {
+            Toast.makeText(requireContext(), "Session expired. Please log in again.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        AuthCredential credential = EmailAuthProvider.getCredential(currentUser.getEmail(), password);
+        currentUser.reauthenticate(credential)
+                .addOnSuccessListener(authResult -> {
+                    startActivity(new Intent(requireContext(), ManageUsersActivity.class));
+                })
+                .addOnFailureListener(e -> {
+                    Toast.makeText(requireContext(), "Incorrect password. Access denied.", Toast.LENGTH_LONG).show();
+                });
     }
 
     private void performLogout() {
