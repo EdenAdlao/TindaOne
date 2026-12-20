@@ -21,8 +21,9 @@ import java.util.Map;
 
 /**
  * Items inside one restock list, grouped by category.
- * Category headers always show a checkbox to bulk-select all items in that category.
- * Individual items show a checkbox to mark as bought/update stock.
+ * Category headers show a checkbox to bulk-select all items in that category when open/editable.
+ * Individual items show a checkbox when open/editable.
+ * Fully static and read-only (checkboxes hidden) when archived.
  */
 public class RestockItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
@@ -69,9 +70,15 @@ public class RestockItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
 
     public RestockItemAdapter(Listener listener) { this.listener = listener; }
 
-    public void setEditable(boolean editable) { this.editable = editable; }
+    public void setEditable(boolean editable) {
+        if (this.editable != editable) {
+            this.editable = editable;
+            notifyDataSetChanged();
+        }
+    }
 
     public void selectAll(boolean bought) {
+        if (!editable) return;
         for (List<RestockItem> catItems : groupedItems.values()) {
             for (RestockItem it : catItems) {
                 it.setBought(bought);
@@ -83,6 +90,7 @@ public class RestockItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
     }
 
     public void toggleCategorySelection(List<RestockItem> catItems) {
+        if (!editable) return;
         boolean allBought = true;
         for (RestockItem it : catItems) {
             if (!it.getBought()) {
@@ -138,6 +146,7 @@ public class RestockItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
     }
 
     private void changeQty(RestockItem item, int delta, int position) {
+        if (!editable) return;
         String key = item.getBarcode();
         int current = effectiveQty(item);
         int next = Math.max(1, Math.min(MAX_QTY, current + delta));
@@ -178,7 +187,7 @@ public class RestockItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
             HeaderVH vh = (HeaderVH) holder;
             vh.b.tvHeader.setText(entry.getHeaderTitle());
             List<RestockItem> catItems = groupedItems.get(entry.getCategoryName());
-            if (catItems != null && !catItems.isEmpty()) {
+            if (editable && catItems != null && !catItems.isEmpty()) {
                 vh.b.cbCategory.setVisibility(View.VISIBLE);
                 boolean allBought = true;
                 for (RestockItem it : catItems) {
@@ -206,9 +215,11 @@ public class RestockItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                 ? "No category" : item.getCategory().trim();
         b.tvDetails.setText(category);
 
+        b.cbBought.setVisibility(editable ? View.VISIBLE : View.GONE);
         b.cbBought.setChecked(bought);
         b.cbBought.setEnabled(editable);
         b.cbBought.setOnClickListener(v -> {
+            if (!editable) return;
             boolean isChecked = b.cbBought.isChecked();
             item.setBought(isChecked);
             if (isChecked) {
