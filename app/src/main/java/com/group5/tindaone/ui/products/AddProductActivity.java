@@ -13,6 +13,7 @@ import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
@@ -20,32 +21,34 @@ import androidx.print.PrintHelper;
 
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.group5.tindaone.data.AuthRepository;
-import com.group5.tindaone.databinding.ActivityAddProductBinding;
-import com.google.mlkit.vision.barcode.common.Barcode;
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
 import com.google.zxing.WriterException;
-import com.group5.tindaone.model.AppUser;
-import com.group5.tindaone.ui.scanner.BarcodeAnalyzer;
-import com.group5.tindaone.util.BarcodeUtils;
-import com.group5.tindaone.data.CatalogRepository;
-import com.group5.tindaone.util.ImageUtils;
-import com.group5.tindaone.model.Product;
 import com.group5.tindaone.R;
+import com.group5.tindaone.data.AuthRepository;
+import com.group5.tindaone.data.CatalogRepository;
 import com.group5.tindaone.data.RepoCallback;
+import com.group5.tindaone.databinding.ActivityAddProductBinding;
+import com.group5.tindaone.model.AppUser;
+import com.group5.tindaone.model.Product;
+import com.group5.tindaone.ui.scanner.BarcodeAnalyzer;
+import com.group5.tindaone.ui.scanner.ScannerActivity;
+import com.group5.tindaone.util.BarcodeUtils;
+import com.group5.tindaone.util.ImageUtils;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * One form for both roles.
+ * Single form for both Admin ("Add Product") and Tindera ("Request Product").
+ *
  *  Admin  : saves straight to products/{barcode}.
- *  Tindera: sends a request for the Admin to review.
+ *  Tindera: saves a pending doc in requests (Admin reviews & approves it).
+ *
  * Pass EXTRA_BARCODE to prefill (and lock) the barcode, e.g. from the scanner.
+ * Pass EXTRA_EDIT_BARCODE to edit an existing product.
  */
 public class AddProductActivity extends AppCompatActivity {
 
@@ -62,6 +65,16 @@ public class AddProductActivity extends AppCompatActivity {
     private boolean saving = false;
     private String editBarcode;
     private Uri photoUri;             // where the camera saves the full-size photo
+
+    private final ActivityResultLauncher<Intent> scanBarcodeLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    String barcode = result.getData().getStringExtra(EXTRA_BARCODE);
+                    if (barcode != null && !barcode.isEmpty()) {
+                        b.etBarcode.setText(BarcodeAnalyzer.normalize(barcode));
+                    }
+                }
+            });
 
     // Launchers are declared in this order because cameraPermission uses takePhoto.
     private final ActivityResultLauncher<String> pickImage = registerForActivityResult(
@@ -80,14 +93,18 @@ public class AddProductActivity extends AppCompatActivity {
                 try {
                     setPhoto(ImageUtils.decodeScaled(getContentResolver(), photoUri, ImageUtils.THUMB_MAX_SIDE));
                 } catch (IOException | RuntimeException e) {
-                    Toast.makeText(this, "Could not read the photo.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "Could not read that photo.", Toast.LENGTH_LONG).show();
                 }
             });
 
     private final ActivityResultLauncher<String> cameraPermission = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(), granted -> {
-                if (granted) launchCamera();
-                else Toast.makeText(this, "Camera permission is needed to take a photo.", Toast.LENGTH_LONG).show();
+                if (granted) {
+                    photoUri = createPhotoUri();
+                    if (photoUri != null) takePhoto.launch(photoUri);
+                } else {
+                    Toast.makeText(this, "Camera permission is needed to take a photo.", Toast.LENGTH_LONG).show();
+                }
             });
 
     @Override
@@ -97,25 +114,23 @@ public class AddProductActivity extends AppCompatActivity {
         setContentView(b.getRoot());
 
         b.btnBack.setOnClickListener(v -> finish());
-        b.btnTakePhoto.setOnClickListener(v -> onTakePhoto());
-        b.btnChoosePhoto.setOnClickListener(v -> pickImage.launch("image/*"));
         b.btnScanBarcode.setOnClickListener(v -> scanBarcode());
         b.btnGenerate.setOnClickListener(v -> generateBarcode());
         b.btnPrintLabel.setOnClickListener(v -> printLabel());
-        b.btnSavePng.setOnClickListener(v -> savePng());
-        b.btnSave.setOnClickListener(v -> save());
-        b.btnSave.setEnabled(false);   // enabled once we know the role
+        b.btnSavePng.setOnClickListener(v -> saveLabelPng());
+
+        b.btnTakePhoto.setOnClickListener(v -> launchCamera());
+        b.btnChoosePhoto.setOnClickListener(v -> pickImage.launch("image/*"));
 
         b.toggleBarcode.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (isChecked) setNoBarcodeMode(checkedId == R.id.btnNoBarcode);
         });
         b.toggleBarcode.check(R.id.btnHasBarcode);
 
-        loadCategories();
-
         editBarcode = getIntent().getStringExtra(EXTRA_EDIT_BARCODE);
         if (editBarcode != null && !editBarcode.isEmpty()) {
-            b.etCategory.setText(""); // clear or keep
+            b.tvTitle.setText("Edit Product");
+            b.btnSave.setText("Update Product");
             b.etBarcode.setText(editBarcode);
             b.etBarcode.setEnabled(false);
             b.btnScanBarcode.setVisibility(View.GONE);
@@ -131,10 +146,12 @@ public class AddProductActivity extends AppCompatActivity {
             }
         }
 
+        b.btnSave.setOnClickListener(v -> save());
+
         new AuthRepository().loadCurrentUser(new AuthRepository.Callback<AppUser>() {
             @Override public void onSuccess(AppUser result) {
                 user = result;
-                boolean admin = user.isAdmin();
+                boolean admin = user != null && user.isAdmin();
                 if (editBarcode != null && !editBarcode.isEmpty()) {
                     if (admin) {
                         b.tvTitle.setText("Edit Product");
@@ -146,22 +163,35 @@ public class AddProductActivity extends AppCompatActivity {
                     b.tvTitle.setText(admin ? "Add Product" : "Request Product");
                     b.btnSave.setText(admin ? "Save Product" : "Send Request");
                 }
-
-                b.btnSave.setEnabled(true);
+                loadExistingCategories();
                 setNoBarcodeMode(noBarcodeMode);
             }
             @Override public void onError(String message) {
-                showError(message);
+                Toast.makeText(AddProductActivity.this, message, Toast.LENGTH_LONG).show();
             }
         });
     }
 
-    private void loadCategories() {
+    private void setupTinderaPriceChangeMode() {
+        b.tvTitle.setText("Request Price Change");
+        b.btnSave.setText("Send Price-change Request");
+
+        // Tinderas may only change the product price.
+        b.etName.setEnabled(false);
+        b.etCategory.setEnabled(false);
+        b.etAmount.setEnabled(false);
+        b.etUnit.setEnabled(false);
+        b.etStock.setEnabled(false);
+        b.etThreshold.setEnabled(false);
+        b.btnTakePhoto.setEnabled(false);
+        b.btnChoosePhoto.setEnabled(false);
+    }
+
+    private void loadExistingCategories() {
         List<String> categories = new ArrayList<>();
         categories.add("Beverages");
-        categories.add("Noodles");
-        categories.add("Canned Goods");
         categories.add("Snacks");
+        categories.add("Canned Goods");
         categories.add("Condiments");
         categories.add("Personal Care");
         categories.add("Household");
@@ -219,41 +249,16 @@ public class AddProductActivity extends AppCompatActivity {
                             generatedCode = p.getBarcode();
                             try {
                                 b.ivBarcode.setImageBitmap(BarcodeUtils.encode(generatedCode, 600, 200));
-                            } catch (WriterException ignored) {}
-                            b.ivBarcode.setVisibility(View.VISIBLE);
-                            b.tvBarcodeNumber.setText(generatedCode);
-                            b.tvBarcodeNumber.setVisibility(View.VISIBLE);
-                            b.layoutLabelActions.setVisibility(View.VISIBLE);
-                            b.btnGenerate.setVisibility(View.GONE);
+                                b.ivBarcode.setVisibility(View.VISIBLE);
+                                b.tvBarcodeNumber.setText(generatedCode);
+                                b.tvBarcodeNumber.setVisibility(View.VISIBLE);
+                            } catch (WriterException e) {
+                                e.printStackTrace();
+                            }
                         }
                     }
                 });
     }
-
-    private void setupTinderaPriceChangeMode() {
-        b.tvTitle.setText("Request Price Change");
-        b.btnSave.setText("Send Price-change Request");
-
-        // Tinderas may only change the product price.
-        b.etName.setEnabled(false);
-        b.etCategory.setEnabled(false);
-        b.etAmount.setEnabled(false);
-        b.etUnit.setEnabled(false);
-        b.etStock.setEnabled(false);
-        b.etPrice.setEnabled(true);
-        b.etThreshold.setEnabled(false);
-        b.etBarcode.setEnabled(false);
-
-        // Hide controls unrelated to a price-change request.
-        b.btnTakePhoto.setVisibility(View.GONE);
-        b.btnChoosePhoto.setVisibility(View.GONE);
-        b.btnScanBarcode.setVisibility(View.GONE);
-        b.toggleBarcode.setVisibility(View.GONE);
-        b.btnGenerate.setVisibility(View.GONE);
-        b.layoutLabelActions.setVisibility(View.GONE);
-    }
-
-    // ------------------------------------------------------------- barcode
 
     private void setNoBarcodeMode(boolean noBarcode) {
         noBarcodeMode = noBarcode;
@@ -264,18 +269,12 @@ public class AddProductActivity extends AppCompatActivity {
         b.tvNoInfo.setVisibility(admin ? View.GONE : View.VISIBLE);
     }
 
+    // ------------------------------------------------------------- barcode
+
     private void scanBarcode() {
-        GmsBarcodeScannerOptions options = new GmsBarcodeScannerOptions.Builder()
-                .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8,
-                        Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E, Barcode.FORMAT_CODE_128)
-                .build();
-        GmsBarcodeScanning.getClient(this, options).startScan()
-                .addOnSuccessListener(barcode -> {
-                    String raw = barcode.getRawValue();
-                    if (raw != null) b.etBarcode.setText(BarcodeAnalyzer.normalize(raw));
-                })
-                .addOnFailureListener(e -> Toast.makeText(this,
-                        "Could not scan. You can type the barcode instead.", Toast.LENGTH_LONG).show());
+        Intent intent = new Intent(this, ScannerActivity.class);
+        intent.putExtra(ScannerActivity.EXTRA_PICKER_MODE, true);
+        scanBarcodeLauncher.launch(intent);
     }
 
     private void generateBarcode() {
@@ -283,18 +282,17 @@ public class AddProductActivity extends AppCompatActivity {
         repository.generateBarcode(new RepoCallback<String>() {
             @Override public void onSuccess(String code) {
                 generatedCode = code;
+                b.btnGenerate.setEnabled(true);
                 try {
                     b.ivBarcode.setImageBitmap(BarcodeUtils.encode(code, 600, 200));
+                    b.tvBarcodeNumber.setText(code);
+                    b.ivBarcode.setVisibility(View.VISIBLE);
+                    b.tvBarcodeNumber.setVisibility(View.VISIBLE);
                 } catch (WriterException e) {
                     showError("Could not draw the barcode.");
-                    return;
                 }
-                b.ivBarcode.setVisibility(View.VISIBLE);
-                b.tvBarcodeNumber.setText(code);
-                b.tvBarcodeNumber.setVisibility(View.VISIBLE);
-                b.layoutLabelActions.setVisibility(View.VISIBLE);
-                b.btnGenerate.setVisibility(View.GONE);   // one number per product
             }
+
             @Override public void onError(String message) {
                 b.btnGenerate.setEnabled(true);
                 showError(message);
@@ -303,62 +301,64 @@ public class AddProductActivity extends AppCompatActivity {
     }
 
     private void printLabel() {
-        if (generatedCode == null) return;
+        if (generatedCode == null || generatedCode.isEmpty()) return;
         try {
             Bitmap label = BarcodeUtils.buildLabel(text(b.etName), generatedCode);
             PrintHelper helper = new PrintHelper(this);
             helper.setScaleMode(PrintHelper.SCALE_MODE_FIT);
-            helper.printBitmap("TindaOne label " + generatedCode, label);
-        } catch (WriterException e) {
-            showError("Could not create the label.");
+            helper.printBitmap("TindaOne-" + generatedCode, label);
+        } catch (Exception e) {
+            showError("Could not prepare the barcode for printing.");
         }
     }
 
-    private void savePng() {
-        if (generatedCode == null) return;
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            Toast.makeText(this, "Saving a PNG needs Android 10 or newer. Use Print / save PDF instead.",
-                    Toast.LENGTH_LONG).show();
-            return;
-        }
+    private void saveLabelPng() {
+        if (generatedCode == null || generatedCode.isEmpty()) return;
         try {
             Bitmap label = BarcodeUtils.buildLabel(text(b.etName), generatedCode);
             boolean ok = BarcodeUtils.savePng(this, label, "TindaOne-" + generatedCode);
-            Toast.makeText(this, ok ? "Saved to Pictures/TindaOne" : "Could not save the image.",
+            Toast.makeText(this, ok ? "Saved barcode image to Pictures/TindaOne"
+                            : "Could not save the barcode image.",
                     Toast.LENGTH_LONG).show();
-        } catch (WriterException e) {
-            showError("Could not create the label.");
+        } catch (Exception e) {
+            showError("Could not save the image.");
         }
     }
 
     // --------------------------------------------------------------- photo
 
-    private void onTakePhoto() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
-                == PackageManager.PERMISSION_GRANTED) {
-            launchCamera();
-        } else {
+    private void launchCamera() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && ContextCompat.checkSelfPermission(
+                this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             cameraPermission.launch(Manifest.permission.CAMERA);
+            return;
         }
+        photoUri = createPhotoUri();
+        if (photoUri != null) takePhoto.launch(photoUri);
     }
 
-    /** Opens the camera and saves the FULL-size photo (not the tiny preview) to a temp file. */
-    private void launchCamera() {
+    private Uri createPhotoUri() {
         try {
-            File dir = new File(getCacheDir(), "photos");
-            if (!dir.exists() && !dir.mkdirs()) throw new IOException("Cannot create folder");
-            File file = new File(dir, "product_" + System.currentTimeMillis() + ".jpg");
-            photoUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", file);
-            takePhoto.launch(photoUri);
-        } catch (IOException | RuntimeException e) {
-            Toast.makeText(this, "Could not open the camera.", Toast.LENGTH_LONG).show();
+            File dir = new File(getCacheDir(), "camera_photos");
+            if (!dir.exists() && !dir.mkdirs()) return null;
+            File file = File.createTempFile("photo_", ".jpg", dir);
+            return FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", file);
+        } catch (IOException e) {
+            Toast.makeText(this, "Could not open camera photo file.", Toast.LENGTH_SHORT).show();
+            return null;
         }
     }
 
     private void setPhoto(Bitmap bitmap) {
-        Bitmap thumb = ImageUtils.scaleDown(bitmap, ImageUtils.THUMB_MAX_SIDE);
-        photoBase64 = ImageUtils.toBase64(thumb);
-        b.ivPhoto.setImageBitmap(thumb);
+        if (bitmap == null) {
+            photoBase64 = null;
+            b.ivPhoto.setImageBitmap(null);
+            b.ivPhoto.setVisibility(View.GONE);
+            b.tvNoPhoto.setVisibility(View.VISIBLE);
+            return;
+        }
+        photoBase64 = ImageUtils.toBase64(bitmap);
+        b.ivPhoto.setImageBitmap(bitmap);
         b.ivPhoto.setVisibility(View.VISIBLE);
         b.tvNoPhoto.setVisibility(View.GONE);
     }
@@ -368,29 +368,9 @@ public class AddProductActivity extends AppCompatActivity {
     private void save() {
         if (user == null || saving) return;
 
-        b.tilBarcode.setError(null);
         b.tilName.setError(null);
         b.tilPrice.setError(null);
-        b.tvError.setVisibility(View.GONE);
-
-        String barcode;
-        if (editBarcode != null && !editBarcode.isEmpty()) {
-            barcode = editBarcode;
-        } else if (!noBarcodeMode) {
-            barcode = BarcodeAnalyzer.normalize(text(b.etBarcode));
-            if (!barcode.matches("[A-Za-z0-9-]{4,}")) {
-                b.tilBarcode.setError("Scan or type the barcode (letters, numbers, dash)");
-                return;
-            }
-        } else if (user.isAdmin()) {
-            if (generatedCode == null) {
-                showError("Tap \"Generate Barcode\" first.");
-                return;
-            }
-            barcode = generatedCode;
-        } else {
-            barcode = "";   // the Admin will generate one when approving
-        }
+        b.tilBarcode.setError(null);
 
         String name = text(b.etName);
         if (name.isEmpty()) {
@@ -412,6 +392,25 @@ public class AddProductActivity extends AppCompatActivity {
         int threshold = parseInt(text(b.etThreshold), 5);
         String unit = text(b.etUnit).isEmpty() ? "g" : text(b.etUnit);
 
+        String barcode;
+        if (editBarcode != null && !editBarcode.isEmpty()) {
+            barcode = editBarcode;
+        } else if (!noBarcodeMode) {
+            barcode = BarcodeAnalyzer.normalize(text(b.etBarcode));
+            if (!barcode.matches("[A-Za-z0-9-]{4,}")) {
+                b.tilBarcode.setError("Scan or type the barcode (letters, numbers, dash)");
+                return;
+            }
+        } else if (user.isAdmin()) {
+            if (generatedCode == null || generatedCode.isEmpty()) {
+                showError("Tap \"Generate Barcode\" first.");
+                return;
+            }
+            barcode = generatedCode;
+        } else {
+            barcode = "";   // the Admin will generate one when approving
+        }
+
         Product product = new Product();
         product.setBarcode(barcode);
         product.setName(name);
@@ -424,49 +423,42 @@ public class AddProductActivity extends AppCompatActivity {
         product.setIsBarcodeGenerated(noBarcodeMode);
         product.setImageBase64(photoBase64);
 
-        setSaving(true);
+        saving = true;
+        b.btnSave.setEnabled(false);
+
         final String savedBarcode = barcode;
         if (editBarcode != null && !editBarcode.isEmpty()) {
-
             if (user.isAdmin()) {
-                // Admin can update the product directly.
                 repository.updateProduct(product, user, new RepoCallback<Void>() {
-                    @Override
-                    public void onSuccess(Void result) {
+                    @Override public void onSuccess(Void result) {
                         Toast.makeText(AddProductActivity.this,
                                 "Product Updated", Toast.LENGTH_SHORT).show();
                         finishWithResult(editBarcode);
                     }
-
-                    @Override
-                    public void onError(String message) {
-                        setSaving(false);
+                    @Override public void onError(String message) {
+                        saving = false;
+                        b.btnSave.setEnabled(true);
                         showError(message);
                     }
                 });
-
             } else {
-                // Tindera must request approval for a price change.
                 repository.submitPriceChangeRequest(
                         editBarcode,
                         price,
                         user,
                         new RepoCallback<Void>() {
-                            @Override
-                            public void onSuccess(Void result) {
+                            @Override public void onSuccess(Void result) {
                                 Toast.makeText(AddProductActivity.this,
-                                        "Price-change request sent to Admin",
+                                        "Price-change request submitted for approval.",
                                         Toast.LENGTH_LONG).show();
                                 finishWithResult(editBarcode);
                             }
-
-                            @Override
-                            public void onError(String message) {
-                                setSaving(false);
+                            @Override public void onError(String message) {
+                                saving = false;
+                                b.btnSave.setEnabled(true);
                                 showError(message);
                             }
-                        }
-                );
+                        });
             }
         } else if (user.isAdmin()) {
             repository.createProduct(product, user, new RepoCallback<Product>() {
@@ -475,7 +467,8 @@ public class AddProductActivity extends AppCompatActivity {
                     finishWithResult(savedBarcode);
                 }
                 @Override public void onError(String message) {
-                    setSaving(false);
+                    saving = false;
+                    b.btnSave.setEnabled(true);
                     showError(message);
                 }
             });
@@ -483,11 +476,13 @@ public class AddProductActivity extends AppCompatActivity {
             repository.submitRequest(product, user, new RepoCallback<Void>() {
                 @Override public void onSuccess(Void result) {
                     Toast.makeText(AddProductActivity.this,
-                            "Request sent to the Admin", Toast.LENGTH_LONG).show();
-                    finishWithResult("");
+                            "Request submitted! The Admin will review it.",
+                            Toast.LENGTH_LONG).show();
+                    finishWithResult(savedBarcode);
                 }
                 @Override public void onError(String message) {
-                    setSaving(false);
+                    saving = false;
+                    b.btnSave.setEnabled(true);
                     showError(message);
                 }
             });
@@ -499,34 +494,31 @@ public class AddProductActivity extends AppCompatActivity {
         finish();
     }
 
-    private void setSaving(boolean value) {
-        saving = value;
-        b.progress.setVisibility(value ? View.VISIBLE : View.GONE);
-        b.btnSave.setEnabled(!value);
+    private static String text(EditText et) {
+        return et == null ? "" : et.getText().toString().trim();
+    }
+
+    private static double parseDouble(String s, double fallback) {
+        try {
+            return Double.parseDouble(s);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    private static int parseInt(String s, int fallback) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 
     private void showError(String message) {
-        b.tvError.setText(message);
-        b.tvError.setVisibility(View.VISIBLE);
-    }
-
-    private static String text(EditText editText) {
-        return editText.getText() == null ? "" : editText.getText().toString().trim();
-    }
-
-    private static int parseInt(String value, int fallback) {
-        try {
-            return Math.max(0, Integer.parseInt(value));
-        } catch (NumberFormatException e) {
-            return fallback;
-        }
-    }
-
-    private static double parseDouble(String value, double fallback) {
-        try {
-            return Math.max(0.0, Double.parseDouble(value));
-        } catch (NumberFormatException e) {
-            return fallback;
-        }
+        new AlertDialog.Builder(this)
+                .setTitle("Could not save")
+                .setMessage(message)
+                .setPositiveButton("OK", null)
+                .show();
     }
 }

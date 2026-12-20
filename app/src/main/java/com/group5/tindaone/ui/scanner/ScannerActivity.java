@@ -1,6 +1,7 @@
 package com.group5.tindaone.ui.scanner;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -29,9 +30,9 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.google.common.util.concurrent.ListenableFuture;
 import com.group5.tindaone.R;
 import com.group5.tindaone.databinding.ActivityScannerBinding;
-import com.google.common.util.concurrent.ListenableFuture;
 import com.group5.tindaone.model.AppUser;
 import com.group5.tindaone.model.Product;
 import com.group5.tindaone.ui.products.AddProductActivity;
@@ -43,6 +44,8 @@ import java.util.concurrent.Executors;
 
 public class ScannerActivity extends AppCompatActivity {
 
+    public static final String EXTRA_PICKER_MODE = "picker_mode";
+
     private ActivityScannerBinding b;
     private ScannerViewModel viewModel;
 
@@ -50,6 +53,7 @@ public class ScannerActivity extends AppCompatActivity {
     private Camera camera;
     private boolean torchOn = false;
     private boolean cameraPermissionGranted = false;
+    private boolean pickerMode = false;
 
     private AppUser currentUser;
     private ScanUiState.Type lastType;
@@ -82,6 +86,8 @@ public class ScannerActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         b = ActivityScannerBinding.inflate(getLayoutInflater());
         setContentView(b.getRoot());
+
+        pickerMode = getIntent().getBooleanExtra(EXTRA_PICKER_MODE, false);
 
         // Handle window insets so system bars do not cover UI elements
         ViewCompat.setOnApplyWindowInsetsListener(b.getRoot(), (v, windowInsets) -> {
@@ -161,6 +167,16 @@ public class ScannerActivity extends AppCompatActivity {
     // ------------------------------------------------------------ UI state
 
     private void onStateChanged(ScanUiState s) {
+        if (pickerMode && s != null && s.barcode != null && !s.barcode.isEmpty() && s.type != ScanUiState.Type.SCANNING) {
+            playBeepSound();
+            triggerVibration();
+            Intent resultData = new Intent();
+            resultData.putExtra(AddProductActivity.EXTRA_BARCODE, s.barcode);
+            setResult(RESULT_OK, resultData);
+            finish();
+            return;
+        }
+
         if (s != null && s.type != lastType) {
             if (s.type == ScanUiState.Type.FOUND) {
                 playBeepSound();
@@ -202,6 +218,13 @@ public class ScannerActivity extends AppCompatActivity {
 
     private void render(ScanUiState s) {
         if (s == null) return;
+
+        if (pickerMode) {
+            b.panel.setVisibility(View.GONE);
+            b.tvMessage.setVisibility(View.VISIBLE);
+            b.tvMessage.setText("Point camera at barcode to scan");
+            return;
+        }
 
         b.tvMessage.setVisibility(View.GONE);
         b.tvSuccessBanner.setVisibility(View.GONE);
