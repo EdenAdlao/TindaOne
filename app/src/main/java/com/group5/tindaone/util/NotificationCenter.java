@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -27,10 +28,11 @@ import java.util.Date;
 
 /**
  * Listens to the signed-in role's notification collection, keeps the unread count,
- * and shows a phone notification for alerts created by other people.
+ * and shows a phone heads-up notification for alerts created by other people.
  */
 public final class NotificationCenter {
 
+    private static final String TAG = "NotificationCenter";
     private static final String CHANNEL_ID = "tindaone_alerts";
     private static final String PREFS = "tindaone_notifications";
     private static final NotificationCenter INSTANCE = new NotificationCenter();
@@ -70,6 +72,10 @@ public final class NotificationCenter {
                 .orderBy("createdAt", Query.Direction.DESCENDING)
                 .limit(50)
                 .addSnapshotListener((snap, e) -> {
+                    if (e != null) {
+                        Log.e(TAG, "Notification listener error", e);
+                        return;
+                    }
                     if (snap == null) return;
                     long seen = getLastSeen(app);
 
@@ -83,6 +89,7 @@ public final class NotificationCenter {
                         for (DocumentChange change : snap.getDocumentChanges()) {
                             if (change.getType() == DocumentChange.Type.ADDED
                                     && isUnread(change.getDocument(), seen)) {
+                                Log.d(TAG, "New notification added: " + change.getDocument().getString("title"));
                                 show(app, change.getDocument());
                             }
                         }
@@ -119,7 +126,8 @@ public final class NotificationCenter {
     public boolean isUnread(DocumentSnapshot d, long seen) {
         if (uid != null && uid.equals(d.getString("createdBy"))) return false;
         Date created = d.getDate("createdAt");
-        return created != null && created.getTime() > seen;
+        long time = created != null ? created.getTime() : System.currentTimeMillis();
+        return time > seen;
     }
 
     private void createChannel(Context app) {
@@ -134,7 +142,10 @@ public final class NotificationCenter {
     @SuppressLint("MissingPermission")
     private void show(Context app, DocumentSnapshot d) {
         NotificationManagerCompat manager = NotificationManagerCompat.from(app);
-        if (!manager.areNotificationsEnabled()) return;   // permission denied or switched off
+        if (!manager.areNotificationsEnabled()) {
+            Log.w(TAG, "System notifications are disabled for this app.");
+            return;
+        }
 
         Intent open = new Intent(app, NotificationsActivity.class);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -143,13 +154,19 @@ public final class NotificationCenter {
 
         String message = d.getString("message");
         NotificationCompat.Builder builder = new NotificationCompat.Builder(app, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)   // swap for your own icon later
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(d.getString("title"))
                 .setContentText(message)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
                 .setAutoCancel(true)
                 .setContentIntent(pending);
-        manager.notify(nextId++, builder.build());
+        try {
+            manager.notify(nextId++, builder.build());
+            Log.d(TAG, "Heads-up notification posted successfully.");
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to post notification", e);
+        }
     }
 }

@@ -70,13 +70,8 @@ public class ProductRepository {
     }
 
     /**
-     * Adds delta (e.g. -1 or +10) to the stock using a transaction, so two operators
-     * updating the same item at the same time cannot overwrite each other.
-     * In the same transaction it also recalculates isLowStock, adds/removes the item
-     * from the replenishment list, and writes an activity log entry (skipping no-ops).
-     * Only changes fields a Tindera is allowed to change (stock, isLowStock,
-     * updatedAt, updatedBy), matching the Firestore security rules.
-     * NOTE: Firestore transactions need an internet connection.
+     * Adds delta (e.g. -1 or +10) to the stock using a transaction.
+     * Stock updates (and activity logs/notifications) are only logged/notified if stock is incremented (newStock > oldStock).
      */
     public void adjustStock(String barcode, int delta, AppUser user, Callback<Product> callback) {
         DocumentReference productRef = db.collection("products").document(barcode);
@@ -118,8 +113,8 @@ public class ProductRepository {
                 transaction.delete(replenishmentRef);
             }
 
-            // Skip logging and notifying if stock didn't change (no-op)
-            if (oldStock != newStock) {
+            // Stock update notification / log: ONLY if stock is incremented (newStock > oldStock)
+            if (oldStock < newStock) {
                 Map<String, Object> log = new HashMap<>();
                 log.put("userId", user.getUid());
                 log.put("userName", user.getName());
@@ -138,18 +133,12 @@ public class ProductRepository {
 
             int threshold = product.getLowStockThreshold();
             String name = product.getName();
-            if (oldStock != newStock) {
-                if (newStock == 0 && oldStock > 0) {
-                    NotificationData.notifyBoth(transaction, "out_of_stock", "Out of stock",
-                            name + " is out of stock.", barcode, user.getUid());
-                } else if (newStock > 0 && newStock <= threshold && oldStock > threshold) {
-                    NotificationData.notifyBoth(transaction, "running_low", "Running low",
-                            name + " is running low (" + newStock + " left).", barcode, user.getUid());
-                } else if (oldStock <= threshold && newStock > threshold) {
-                    transaction.set(NotificationData.ref(NotificationData.TINDERA), NotificationData.make(
-                            "restocked", "Item restocked",
-                            name + " is back to " + newStock + " in stock.", barcode, user.getUid()));
-                }
+            if (newStock == 0 && oldStock > 0) {
+                NotificationData.notifyBoth(transaction, "out_of_stock", "Out of stock",
+                        name + " is out of stock.", barcode, user.getUid());
+            } else if (newStock > 0 && newStock <= threshold && oldStock > threshold) {
+                NotificationData.notifyBoth(transaction, "running_low", "Running low",
+                        name + " is running low (" + newStock + " left).", barcode, user.getUid());
             }
 
             product.setStock(newStock);

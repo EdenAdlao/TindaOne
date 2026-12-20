@@ -1,40 +1,45 @@
 package com.group5.tindaone.data;
 
+import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
+import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.WriteBatch;
 import com.group5.tindaone.model.AppUser;
 import com.group5.tindaone.model.Product;
-import com.group5.tindaone.util.BarcodeUtils;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
-/** Products, in-store barcodes, and Tindera requests. Every alert goes through Firestore. */
+/** Products catalog, barcode generation, and Tindera product/price requests. */
 public class CatalogRepository {
 
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
 
-    public void generateBarcode(RepoCallback<String> callback) {
-        DocumentReference counterRef = db.collection("counters").document("barcode");
-        db.runTransaction(transaction -> {
-                    DocumentSnapshot snap = transaction.get(counterRef);
-                    Long last = snap.getLong("lastNumber");
-                    long next = (last == null ? 0L : last) + 1;
-                    Map<String, Object> data = new HashMap<>();
-                    data.put("lastNumber", next);
-                    transaction.set(counterRef, data);
-                    return BarcodeUtils.buildInStoreCode(next);
-                })
-                .addOnSuccessListener(callback::onSuccess)
-                .addOnFailureListener(e -> callback.onError(friendly(e)));
+    private CollectionReference products() { return db.collection("products"); }
+
+    private static String friendly(Exception e) {
+        if (e instanceof IllegalStateException && e.getMessage() != null) return e.getMessage();
+        if (e instanceof FirebaseFirestoreException) {
+            switch (((FirebaseFirestoreException) e).getCode()) {
+                case PERMISSION_DENIED:
+                    return "Not allowed. You might need admin privileges for this action.";
+                case UNAVAILABLE:
+                    return "No internet connection. This action needs internet.";
+                default:
+                    break;
+            }
+        }
+        return "Something went wrong. Please try again.";
     }
 
-    /** Admin: creates products/{barcode}. */
+    /** Admin: creates products/{barcode}. Refuses to overwrite an existing product. */
     public void createProduct(Product product, AppUser admin, RepoCallback<Product> callback) {
         final String barcode = product.getBarcode();
         DocumentReference productRef = db.collection("products").document(barcode);
@@ -78,6 +83,10 @@ public class CatalogRepository {
                     log.put("newValue", product.getName());
                     log.put("timestamp", FieldValue.serverTimestamp());
                     transaction.set(logRef, log);
+
+                    NotificationData.post(transaction, admin.isAdmin(), "new_product_added", "New Product Added",
+                            admin.getName() + " added new product '" + product.getName() + "'.", barcode, admin.getUid());
+
                     return product;
                 })
                 .addOnSuccessListener(callback::onSuccess)
@@ -132,6 +141,26 @@ public class CatalogRepository {
                 product.getBarcode(), tindera.getUid());
 
         batch.commit()
+                .addOnSuccessListener(v -> callback.onSuccess(null))
+                .addOnFailureListener(e -> callback.onError(friendly(e)));
+    }
+
+    /** Tindera: submits a price change request. */
+    public void submitPriceChangeRequest(String barcode, double newPrice, AppUser tindera, RepoCallback<Void> callback) {
+        Map<String, Object> productData = new HashMap<>();
+        productData.put("barcode", barcode);
+        productData.put("price", newPrice);
+        productData.put("requestType", "price_change");
+
+        Map<String, Object> request = new HashMap<>();
+        request.put("type", "price_change");
+        request.put("requestedBy", tindera.getUid());
+        request.put("requestedByName", tindera.getName());
+        request.put("productData", productData);
+        request.put("status", "pending");
+        request.put("createdAt", FieldValue.serverTimestamp());
+
+        db.collection("requests").document().set(request)
                 .addOnSuccessListener(v -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
     }
@@ -222,6 +251,10 @@ public class CatalogRepository {
                     log.put("newValue", false);
                     log.put("timestamp", FieldValue.serverTimestamp());
                     transaction.set(logRef, log);
+
+                    NotificationData.post(transaction, admin.isAdmin(), "product_removed", "Product Removed",
+                            admin.getName() + " removed product '" + productName + "'.", barcode, admin.getUid());
+
                     return null;
                 })
                 .addOnSuccessListener(v -> callback.onSuccess(null))
@@ -319,13 +352,14 @@ public class CatalogRepository {
                     String barcode = String.valueOf(data.get("barcode"));
                     double newPrice = data.get("price") instanceof Number
                             ? ((Number) data.get("price")).doubleValue() : 0.0;
-
                     DocumentReference productRef = db.collection("products").document(barcode);
-                    Product product = transaction.get(productRef).toObject(Product.class);
-                    if (product == null) throw new IllegalStateException("Product does not exist.");
-                    double oldPrice = product.getPrice();
 
-                    // then writes
+                    DocumentSnapshot prodSnap = transaction.get(productRef);
+                    double oldPrice = prodSnap.exists() && prodSnap.get("price") instanceof Number
+                            ? ((Number) prodSnap.get("price")).doubleValue() : 0.0;
+                    String productName = prodSnap.exists() && prodSnap.getString("name") != null
+                            ? prodSnap.getString("name") : "Product";
+
                     Map<String, Object> productUpdate = new HashMap<>();
                     productUpdate.put("price", newPrice);
                     productUpdate.put("updatedAt", FieldValue.serverTimestamp());
@@ -343,7 +377,7 @@ public class CatalogRepository {
                     log.put("userName", admin.getName());
                     log.put("action", "product_updated");
                     log.put("barcode", barcode);
-                    log.put("productName", product.getName());
+                    log.put("productName", productName);
                     log.put("field", "price");
                     log.put("oldValue", oldPrice);
                     log.put("newValue", newPrice);
@@ -351,7 +385,7 @@ public class CatalogRepository {
                     transaction.set(logRef, log);
 
                     NotificationData.post(transaction, true, "price_changed", "Price Updated",
-                            "'" + product.getName() + "' price changed from "
+                            "'" + productName + "' price changed from "
                                     + NotificationData.peso(oldPrice) + " to "
                                     + NotificationData.peso(newPrice) + ".",
                             barcode, admin.getUid());
@@ -361,80 +395,68 @@ public class CatalogRepository {
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
     }
 
-    /** Admin approves: the TINDERAS get the alert (tinderaNotifications). */
-    private void executeApprove(String requestId, Map<String, Object> productData,
-                                AppUser admin, RepoCallback<Void> callback) {
-        String barcode = (String) productData.get("barcode");
-        DocumentReference productRef = db.collection("products").document(barcode);
+    public void declineRequest(String requestId, AppUser admin, RepoCallback<Void> callback) {
         DocumentReference requestRef = db.collection("requests").document(requestId);
         DocumentReference logRef = db.collection("activityLogs").document();
 
         db.runTransaction(transaction -> {
-                    if (transaction.get(productRef).exists()) {
-                        throw new IllegalStateException("A product with this barcode already exists.");
-                    }
-                    double price = productData.get("price") instanceof Number ? ((Number) productData.get("price")).doubleValue() : 0.0;
-                    int stock = productData.get("stock") instanceof Number ? ((Number) productData.get("stock")).intValue() : 0;
-                    int threshold = productData.get("lowStockThreshold") instanceof Number ? ((Number) productData.get("lowStockThreshold")).intValue() : 5;
-                    boolean low = stock <= threshold;
-                    Object name = productData.get("name");
+            DocumentSnapshot reqSnap = transaction.get(requestRef);
+            if (!reqSnap.exists()) throw new IllegalStateException("Request not found.");
+            String requestedBy = reqSnap.getString("requestedBy");
+            Map<String, Object> pd = (Map<String, Object>) reqSnap.get("productData");
+            String pName = pd != null && pd.get("name") != null ? String.valueOf(pd.get("name")) : "Product";
 
-                    Map<String, Object> data = new HashMap<>();
-                    data.put("barcode", barcode);
-                    data.put("altBarcodes", new ArrayList<String>());
-                    data.put("name", name);
-                    data.put("category", productData.get("category") != null ? productData.get("category") : "");
-                    data.put("amount", productData.get("amount") instanceof Number ? ((Number) productData.get("amount")).doubleValue() : 0.0);
-                    data.put("unit", productData.get("unit") != null ? productData.get("unit") : "g");
-                    data.put("price", price);
-                    data.put("stock", stock);
-                    data.put("lowStockThreshold", threshold);
-                    data.put("isLowStock", low);
-                    data.put("isActive", true);
-                    data.put("isBarcodeGenerated", productData.get("needsBarcode") != null && (boolean) productData.get("needsBarcode"));
-                    if (productData.get("imageBase64") != null) {
-                        data.put("imageBase64", productData.get("imageBase64"));
-                    }
-                    data.put("createdAt", FieldValue.serverTimestamp());
-                    data.put("updatedAt", FieldValue.serverTimestamp());
-                    data.put("updatedBy", admin.getUid());
-                    transaction.set(productRef, data);
+            Map<String, Object> requestUpdate = new HashMap<>();
+            requestUpdate.put("status", "declined");
+            requestUpdate.put("reviewedBy", admin.getUid());
+            requestUpdate.put("reviewedAt", FieldValue.serverTimestamp());
+            transaction.update(requestRef, requestUpdate);
 
-                    Map<String, Object> requestUpdate = new HashMap<>();
-                    requestUpdate.put("status", "approved");
-                    requestUpdate.put("reviewedBy", admin.getUid());
-                    requestUpdate.put("reviewedAt", FieldValue.serverTimestamp());
-                    transaction.update(requestRef, requestUpdate);
+            Map<String, Object> log = new HashMap<>();
+            log.put("userId", admin.getUid());
+            log.put("userName", admin.getName());
+            log.put("action", "request_declined");
+            log.put("productName", pName);
+            log.put("field", "request");
+            log.put("oldValue", "pending");
+            log.put("newValue", "declined");
+            log.put("timestamp", FieldValue.serverTimestamp());
+            transaction.set(logRef, log);
 
-                    Map<String, Object> log = new HashMap<>();
-                    log.put("userId", admin.getUid());
-                    log.put("userName", admin.getName());
-                    log.put("action", "product_approved");
-                    log.put("barcode", barcode);
-                    log.put("productName", name);
-                    log.put("field", "request");
-                    log.put("oldValue", "pending");
-                    log.put("newValue", "approved");
-                    log.put("timestamp", FieldValue.serverTimestamp());
-                    transaction.set(logRef, log);
-
-                    NotificationData.post(transaction, true, "product_approved", "Product Approved",
-                            "'" + name + "' has been approved and added to the store.",
-                            barcode, admin.getUid());
-                    return null;
-                })
+            if (requestedBy != null) {
+                FirebaseFirestore.getInstance().collection(NotificationData.TINDERA)
+                        .add(NotificationData.make("product_declined", "Request Declined",
+                                "Your request for '" + pName + "' was declined by the administrator.",
+                                null, admin.getUid()));
+            }
+            return null;
+        })
                 .addOnSuccessListener(v -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
     }
 
-    public void declineRequest(String requestId, AppUser admin, RepoCallback<Void> callback) {
+    public void updateRequest(String requestId, Map<String, Object> productData, AppUser user, RepoCallback<Void> callback) {
         DocumentReference requestRef = db.collection("requests").document(requestId);
-        Map<String, Object> requestUpdate = new HashMap<>();
-        requestUpdate.put("status", "declined");
-        requestUpdate.put("reviewedBy", admin.getUid());
-        requestUpdate.put("reviewedAt", FieldValue.serverTimestamp());
+        DocumentReference logRef = db.collection("activityLogs").document();
 
-        requestRef.update(requestUpdate)
+        db.runTransaction(transaction -> {
+            DocumentSnapshot reqSnap = transaction.get(requestRef);
+            if (!reqSnap.exists()) throw new IllegalStateException("Request not found.");
+
+            transaction.update(requestRef, "productData", productData);
+
+            Map<String, Object> log = new HashMap<>();
+            log.put("userId", user.getUid());
+            log.put("userName", user.getName());
+            log.put("action", "request_updated");
+            log.put("productName", productData.get("name") != null ? String.valueOf(productData.get("name")) : "Product");
+            log.put("field", "request");
+            log.put("oldValue", "edited");
+            log.put("newValue", "updated");
+            log.put("timestamp", FieldValue.serverTimestamp());
+            transaction.set(logRef, log);
+            return null;
+        })
                 .addOnSuccessListener(v -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
     }
@@ -445,89 +467,85 @@ public class CatalogRepository {
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
     }
 
-    /** Tindera edits a pending request: the ADMIN is told. Note the new AppUser parameter. */
-    public void updateRequest(String requestId, Map<String, Object> productData,
-                              AppUser tindera, RepoCallback<Void> callback) {
-        DocumentReference requestRef = db.collection("requests").document(requestId);
-        Map<String, Object> update = new HashMap<>();
-        update.put("productData", productData);
-
-        WriteBatch batch = db.batch();
-        batch.update(requestRef, update);
-        Object name = productData.get("name") != null ? productData.get("name") : productData.get("productName");
-        NotificationData.post(batch, false, "general_request", "Product Request Updated",
-                tindera.getName() + " edited their request for '" + name + "'.",
-                String.valueOf(productData.get("barcode")), tindera.getUid());
-
-        batch.commit()
-                .addOnSuccessListener(v -> callback.onSuccess(null))
+    public void generateBarcode(RepoCallback<String> callback) {
+        products().orderBy("barcode", Query.Direction.DESCENDING).limit(1).get()
+                .addOnSuccessListener(snapshot -> {
+                    long next = 1000000000L;
+                    for (DocumentSnapshot doc : snapshot.getDocuments()) {
+                        String b = doc.getString("barcode");
+                        if (b != null && b.matches("\\d{10}")) {
+                            long parsed = Long.parseLong(b);
+                            if (parsed >= next) {
+                                next = parsed + 1;
+                            }
+                        }
+                    }
+                    callback.onSuccess(String.valueOf(next));
+                })
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
     }
 
-    private static String friendly(Exception e) {
-        if (e instanceof IllegalStateException && e.getMessage() != null) return e.getMessage();
-        if (e instanceof FirebaseFirestoreException) {
-            switch (((FirebaseFirestoreException) e).getCode()) {
-                case PERMISSION_DENIED:
-                    return "You don't have permission to do this. Check your Firestore rules.";
-                case UNAVAILABLE:
-                    return "No internet connection. This action needs internet.";
-                default:
-                    break;
-            }
-        }
-        return "Something went wrong. Please try again.";
-    }
-
-    /** Tindera: asks the Admin to change a product's price. The ADMIN gets the alert. */
-    public void submitPriceChangeRequest(String barcode, double newPrice, AppUser tindera,
-                                         RepoCallback<Void> callback) {
+    private void executeApprove(String requestId, Map<String, Object> productData,
+                                AppUser admin, RepoCallback<Void> callback) {
+        String barcode = (String) productData.get("barcode");
         DocumentReference productRef = db.collection("products").document(barcode);
-        DocumentReference requestRef = db.collection("requests").document();
+        DocumentReference requestRef = db.collection("requests").document(requestId);
         DocumentReference logRef = db.collection("activityLogs").document();
 
         db.runTransaction(transaction -> {
-                    DocumentSnapshot snap = transaction.get(productRef);
-                    Product product = snap.toObject(Product.class);
-                    if (product == null) throw new IllegalStateException("Product does not exist.");
+            if (transaction.get(productRef).exists()) {
+                throw new IllegalStateException("A product with this barcode already exists.");
+            }
+            double price = productData.get("price") instanceof Number ? ((Number) productData.get("price")).doubleValue() : 0.0;
+            int stock = productData.get("stock") instanceof Number ? ((Number) productData.get("stock")).intValue() : 0;
+            int threshold = productData.get("lowStockThreshold") instanceof Number ? ((Number) productData.get("lowStockThreshold")).intValue() : 5;
+            boolean low = stock <= threshold;
+            Object name = productData.get("name");
 
-                    Map<String, Object> productData = new HashMap<>();
-                    productData.put("requestType", "price_change");
-                    productData.put("barcode", barcode);
-                    productData.put("name", product.getName());
-                    productData.put("price", newPrice);          // shown in the request list
-                    productData.put("oldPrice", product.getPrice());
+            Map<String, Object> data = new HashMap<>();
+            data.put("barcode", barcode);
+            data.put("altBarcodes", new ArrayList<String>());
+            data.put("name", name);
+            data.put("category", productData.get("category") != null ? productData.get("category") : "");
+            data.put("amount", productData.get("amount") instanceof Number ? ((Number) productData.get("amount")).doubleValue() : 0.0);
+            data.put("unit", productData.get("unit") != null ? productData.get("unit") : "g");
+            data.put("price", price);
+            data.put("stock", stock);
+            data.put("lowStockThreshold", threshold);
+            data.put("isLowStock", low);
+            data.put("isActive", true);
+            data.put("isBarcodeGenerated", productData.get("needsBarcode") != null && (boolean) productData.get("needsBarcode"));
+            if (productData.get("imageBase64") != null) {
+                data.put("imageBase64", productData.get("imageBase64"));
+            }
+            data.put("createdAt", FieldValue.serverTimestamp());
+            data.put("updatedAt", FieldValue.serverTimestamp());
+            data.put("updatedBy", admin.getUid());
+            transaction.set(productRef, data);
 
-                    Map<String, Object> request = new HashMap<>();
-                    request.put("type", "price_change");
-                    request.put("requestedBy", tindera.getUid());
-                    request.put("requestedByName", tindera.getName());
-                    request.put("productData", productData);
-                    request.put("status", "pending");
-                    request.put("reviewedBy", null);
-                    request.put("reviewedAt", null);
-                    request.put("createdAt", FieldValue.serverTimestamp());
-                    transaction.set(requestRef, request);
+            Map<String, Object> requestUpdate = new HashMap<>();
+            requestUpdate.put("status", "approved");
+            requestUpdate.put("reviewedBy", admin.getUid());
+            requestUpdate.put("reviewedAt", FieldValue.serverTimestamp());
+            transaction.update(requestRef, requestUpdate);
 
-                    Map<String, Object> log = new HashMap<>();
-                    log.put("userId", tindera.getUid());
-                    log.put("userName", tindera.getName());
-                    log.put("action", "product_request");
-                    log.put("barcode", barcode);
-                    log.put("productName", product.getName());
-                    log.put("field", "price");
-                    log.put("oldValue", product.getPrice());
-                    log.put("newValue", newPrice);
-                    log.put("timestamp", FieldValue.serverTimestamp());
-                    transaction.set(logRef, log);
+            Map<String, Object> log = new HashMap<>();
+            log.put("userId", admin.getUid());
+            log.put("userName", admin.getName());
+            log.put("action", "product_added");
+            log.put("barcode", barcode);
+            log.put("productName", name);
+            log.put("field", "request");
+            log.put("oldValue", "pending");
+            log.put("newValue", "approved");
+            log.put("timestamp", FieldValue.serverTimestamp());
+            transaction.set(logRef, log);
 
-                    NotificationData.post(transaction, false, "general_request", "Price Change Request",
-                            tindera.getName() + " requested a price change for '" + product.getName()
-                                    + "': " + NotificationData.peso(product.getPrice()) + " to "
-                                    + NotificationData.peso(newPrice) + ".",
-                            barcode, tindera.getUid());
-                    return null;
-                })
+            NotificationData.post(transaction, admin.isAdmin(), "new_product_added", "New Product Added",
+                    admin.getName() + " added new product '" + name + "'.", barcode, admin.getUid());
+
+            return null;
+        })
                 .addOnSuccessListener(v -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(friendly(e)));
     }
