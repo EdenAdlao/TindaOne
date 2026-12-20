@@ -16,7 +16,7 @@ import com.group5.tindaone.model.AppUser;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Admin-only account management: create Tinderas, deactivate/reactivate, reset passwords. */
+/** Admin-only account management: create Tinderas, deactivate/reactivate, delete accounts. */
 public class UserAdminRepository {
 
     private static final String SECONDARY_APP = "tindera-creator";
@@ -87,10 +87,28 @@ public class UserAdminRepository {
                         + "This action needs internet."));
     }
 
-    public void sendPasswordReset(String email, RepoCallback<Void> callback) {
-        FirebaseAuth.getInstance().sendPasswordResetEmail(email)
+    public void deleteUser(AppUser admin, AppUser target, RepoCallback<Void> callback) {
+        DocumentReference userRef = db.collection("users").document(target.getUid());
+        DocumentReference logRef = db.collection("activityLogs").document();
+
+        Map<String, Object> log = new HashMap<>();
+        log.put("userId", admin.getUid());
+        log.put("userName", admin.getName());
+        log.put("action", "user_deleted");
+        log.put("field", "account");
+        log.put("productName", target.getName());
+        log.put("oldValue", "active");
+        log.put("newValue", "deleted");
+        log.put("timestamp", FieldValue.serverTimestamp());
+
+        WriteBatch batch = db.batch();
+        batch.delete(userRef);
+        batch.set(logRef, log);
+        NotificationData.post(batch, admin.isAdmin(), "user_deleted", "Staff Account Deleted",
+                admin.getName() + " permanently deleted account for " + target.getName(), null, admin.getUid());
+        batch.commit()
                 .addOnSuccessListener(v -> callback.onSuccess(null))
-                .addOnFailureListener(e -> callback.onError(authMessage(e)));
+                .addOnFailureListener(e -> callback.onError("Could not delete account. This action needs internet."));
     }
 
     private static String authMessage(Exception e) {

@@ -68,14 +68,16 @@
                 app:cornerRadius="10dp" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnReset"
+                android:id="@+id/btnDelete"
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:layout_weight="1"
-                android:text="Reset password"
-                app:cornerRadius="10dp" />
+                android:text="Delete"
+                android:textColor="#B3261E"
+                app:cornerRadius="10dp"
+                app:strokeColor="#B3261E" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

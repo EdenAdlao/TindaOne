@@ -9,20 +9,20 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
-import com.group5.tindaone.data.AuthRepository;
-import com.group5.tindaone.databinding.ActivityManageUsersBinding;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.group5.tindaone.data.AuthRepository;
 import com.group5.tindaone.data.RepoCallback;
 import com.group5.tindaone.data.UserAdminRepository;
+import com.group5.tindaone.databinding.ActivityManageUsersBinding;
 import com.group5.tindaone.model.AppUser;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Admin: list Tinderas, add one, deactivate/reactivate, send a password reset email. */
+/** Admin: list Tinderas, add one, deactivate/reactivate, and permanently delete accounts. */
 public class ManageUsersActivity extends AppCompatActivity implements UserAdapter.Listener {
 
     private ActivityManageUsersBinding b;
@@ -114,15 +114,14 @@ public class ManageUsersActivity extends AppCompatActivity implements UserAdapte
     }
 
     @Override
-    public void onResetPassword(AppUser user) {
+    public void onDelete(AppUser user) {
         new AlertDialog.Builder(this)
-                .setTitle("Reset password?")
-                .setMessage("A reset link will be emailed to " + user.getEmail() + ".")
-                .setPositiveButton("Send email", (d, w) ->
-                        repository.sendPasswordReset(user.getEmail(), new RepoCallback<Void>() {
+                .setTitle("Delete " + user.getName() + " permanently?")
+                .setMessage("This account and its data will be permanently deleted. This action cannot be undone.")
+                .setPositiveButton("Delete", (d, w) ->
+                        repository.deleteUser(admin, user, new RepoCallback<Void>() {
                             @Override public void onSuccess(Void result) {
-                                Toast.makeText(ManageUsersActivity.this,
-                                        "Reset email sent", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(ManageUsersActivity.this, "Account permanently deleted", Toast.LENGTH_SHORT).show();
                             }
                             @Override public void onError(String message) {
                                 Toast.makeText(ManageUsersActivity.this, message, Toast.LENGTH_LONG).show();

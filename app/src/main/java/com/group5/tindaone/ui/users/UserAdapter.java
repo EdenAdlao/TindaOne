@@ -16,7 +16,7 @@ public class UserAdapter extends RecyclerView.Adapter<UserAdapter.VH> {
 
     public interface Listener {
         void onToggleActive(AppUser user);
-        void onResetPassword(AppUser user);
+        void onDelete(AppUser user);
     }
 
     private final List<AppUser> items = new ArrayList<>();
@@ -48,7 +48,7 @@ public class UserAdapter extends RecyclerView.Adapter<UserAdapter.VH> {
         b.tvStatus.setTextColor(active ? 0xFF1F6F4A : 0xFFB3261E);
         b.btnToggle.setText(active ? "Deactivate" : "Reactivate");
         b.btnToggle.setOnClickListener(v -> listener.onToggleActive(user));
-        b.btnReset.setOnClickListener(v -> listener.onResetPassword(user));
+        b.btnDelete.setOnClickListener(v -> listener.onDelete(user));
     }
 
     @Override
