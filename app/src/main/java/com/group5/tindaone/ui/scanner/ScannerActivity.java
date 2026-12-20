@@ -1,7 +1,6 @@
 package com.group5.tindaone.ui.scanner;
 
 import android.Manifest;
-import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -41,6 +40,7 @@ import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class ScannerActivity extends AppCompatActivity {
 
@@ -54,6 +54,7 @@ public class ScannerActivity extends AppCompatActivity {
     private boolean torchOn = false;
     private boolean cameraPermissionGranted = false;
     private boolean pickerMode = false;
+    private final AtomicBoolean picked = new AtomicBoolean(false);
 
     private AppUser currentUser;
     private ScanUiState.Type lastType;
@@ -143,7 +144,23 @@ public class ScannerActivity extends AppCompatActivity {
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .build();
                 analysis.setAnalyzer(analysisExecutor,
-                        new BarcodeAnalyzer(viewModel::onBarcodeDetected));
+                        new BarcodeAnalyzer(rawBarcode -> {
+                            if (pickerMode) {
+                                String normalized = BarcodeAnalyzer.normalize(rawBarcode);
+                                if (normalized != null && !normalized.isEmpty() && picked.compareAndSet(false, true)) {
+                                    runOnUiThread(() -> {
+                                        playBeepSound();
+                                        triggerVibration();
+                                        Intent resultData = new Intent();
+                                        resultData.putExtra(AddProductActivity.EXTRA_BARCODE, normalized);
+                                        setResult(RESULT_OK, resultData);
+                                        finish();
+                                    });
+                                    return;
+                                }
+                            }
+                            viewModel.onBarcodeDetected(rawBarcode);
+                        }));
 
                 provider.unbindAll();
                 camera = provider.bindToLifecycle(
@@ -167,15 +184,7 @@ public class ScannerActivity extends AppCompatActivity {
     // ------------------------------------------------------------ UI state
 
     private void onStateChanged(ScanUiState s) {
-        if (pickerMode && s != null && s.barcode != null && !s.barcode.isEmpty() && s.type != ScanUiState.Type.SCANNING) {
-            playBeepSound();
-            triggerVibration();
-            Intent resultData = new Intent();
-            resultData.putExtra(AddProductActivity.EXTRA_BARCODE, s.barcode);
-            setResult(RESULT_OK, resultData);
-            finish();
-            return;
-        }
+        if (pickerMode) return;
 
         if (s != null && s.type != lastType) {
             if (s.type == ScanUiState.Type.FOUND) {

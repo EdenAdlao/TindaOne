@@ -7,6 +7,7 @@ import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.SetOptions;
 import com.google.firebase.firestore.WriteBatch;
 import com.group5.tindaone.model.AppUser;
 import com.group5.tindaone.model.Product;
@@ -507,18 +508,11 @@ public class CatalogRepository {
     }
 
     public void generateBarcode(RepoCallback<String> callback) {
-        long uniqueSeq = Math.abs((System.currentTimeMillis() + (long) (Math.random() * 10000)) % 1000000000L);
+        long timestamp = System.currentTimeMillis();
+        long randomSalt = (long) (Math.random() * 900000L) + 100000L;
+        long uniqueSeq = Math.abs((timestamp % 1000000L) * 1000000L + randomSalt);
         String uniqueCode = BarcodeUtils.buildInStoreCode(uniqueSeq);
-
-        db.collection("products").document(uniqueCode).get()
-                .addOnSuccessListener(snap -> {
-                    if (!snap.exists()) {
-                        callback.onSuccess(uniqueCode);
-                    } else {
-                        callback.onSuccess(BarcodeUtils.buildInStoreCode(uniqueSeq + 101));
-                    }
-                })
-                .addOnFailureListener(e -> callback.onSuccess(uniqueCode));
+        callback.onSuccess(uniqueCode);
     }
 
     private void executeApprove(String requestId, Map<String, Object> productData,
